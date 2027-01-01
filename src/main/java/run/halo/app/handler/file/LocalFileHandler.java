@@ -22,6 +22,7 @@ import run.halo.app.exception.FileOperationException;
 import run.halo.app.model.enums.AttachmentType;
 import run.halo.app.model.support.UploadResult;
 import run.halo.app.repository.AttachmentRepository;
+import run.halo.app.utils.FileUtils;
 import run.halo.app.utils.FilenameUtils;
 import run.halo.app.utils.ImageUtils;
 
@@ -161,7 +162,9 @@ public class LocalFileHandler implements FileHandler {
     public void delete(String key) {
         Assert.hasText(key, "File key must not be blank");
         // Get path
-        Path path = Paths.get(workDir, key);
+        Path workPath = Paths.get(workDir);
+        Path path = workPath.resolve(key).normalize();
+        FileUtils.checkDirectoryTraversal(workPath, path);
 
         // Delete the file key
         try {
@@ -178,7 +181,12 @@ public class LocalFileHandler implements FileHandler {
         String thumbnailName = basename + THUMBNAIL_SUFFIX + '.' + extension;
 
         // Get thumbnail path
-        Path thumbnailPath = Paths.get(path.getParent().toString(), thumbnailName);
+        Path parent = path.getParent();
+        if (parent == null) {
+            return;
+        }
+        Path thumbnailPath = parent.resolve(thumbnailName).normalize();
+        FileUtils.checkDirectoryTraversal(workPath, thumbnailPath);
 
         // Delete thumbnail file
         try {

@@ -2,7 +2,7 @@ package run.halo.app.controller.content.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.HtmlUtils;
 import run.halo.app.cache.lock.CacheLock;
 import run.halo.app.cache.lock.CacheParam;
+import run.halo.app.exception.NotFoundException;
 import run.halo.app.model.dto.BaseCommentDTO;
 import run.halo.app.model.dto.JournalWithCmtCountDTO;
 import run.halo.app.model.entity.Journal;
@@ -66,7 +67,7 @@ public class JournalController {
     }
 
     @GetMapping
-    @ApiOperation("Lists journals")
+    @Operation(summary = "Lists journals")
     public Page<JournalWithCmtCountDTO> pageBy(
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable) {
         Page<Journal> journals = journalService.pageBy(JournalType.PUBLIC, pageable);
@@ -74,9 +75,9 @@ public class JournalController {
     }
 
     @GetMapping("{journalId:\\d+}")
-    @ApiOperation("Gets a journal detail")
+    @Operation(summary = "Gets a journal detail")
     public JournalWithCmtCountDTO getBy(@PathVariable("journalId") Integer journalId) {
-        Journal journal = journalService.getById(journalId);
+        Journal journal = getPublicJournal(journalId);
         return journalService.convertTo(journal);
     }
 
@@ -85,6 +86,7 @@ public class JournalController {
         @PathVariable("journalId") Integer journalId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
+        getPublicJournal(journalId);
         Page<CommentWithHasChildrenVO> comments =
             journalCommentService.pageTopCommentsBy(journalId, CommentStatus.PUBLISHED,
                 PageRequest.of(page, optionService.getCommentPageSize(), sort));
@@ -96,6 +98,7 @@ public class JournalController {
     public List<BaseCommentDTO> listChildrenBy(@PathVariable("journalId") Integer journalId,
         @PathVariable("commentParentId") Long commentParentId,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
+        getPublicJournal(journalId);
         // Find all children comments
         List<JournalComment> postComments = journalCommentService
             .listChildrenBy(journalId, commentParentId, CommentStatus.PUBLISHED, sort);
@@ -104,10 +107,11 @@ public class JournalController {
     }
 
     @GetMapping("{journalId:\\d+}/comments/tree_view")
-    @ApiOperation("Lists comments with tree view")
+    @Operation(summary = "Lists comments with tree view")
     public Page<BaseCommentVO> listCommentsTree(@PathVariable("journalId") Integer journalId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
+        getPublicJournal(journalId);
         Page<BaseCommentVO> comments = journalCommentService
             .pageVosBy(journalId, PageRequest.of(page, optionService.getCommentPageSize(), sort));
         comments.getContent().forEach(journalCommentRenderAssembler::clearSensitiveField);
@@ -115,10 +119,11 @@ public class JournalController {
     }
 
     @GetMapping("{journalId:\\d+}/comments/list_view")
-    @ApiOperation("Lists comment with list view")
+    @Operation(summary = "Lists comment with list view")
     public Page<BaseCommentWithParentVO> listComments(@PathVariable("journalId") Integer journalId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
+        getPublicJournal(journalId);
         Page<BaseCommentWithParentVO> comments =
             journalCommentService.pageWithParentVoBy(journalId,
                 PageRequest.of(page, optionService.getCommentPageSize(), sort));
@@ -127,9 +132,10 @@ public class JournalController {
     }
 
     @PostMapping("comments")
-    @ApiOperation("Comments a post")
+    @Operation(summary = "Comments a post")
     @CacheLock(autoDelete = false, traceRequest = true)
     public BaseCommentDTO comment(@RequestBody JournalCommentParam journalCommentParam) {
+        getPublicJournal(journalCommentParam.getPostId());
 
         // Escape content
         journalCommentParam.setContent(HtmlUtils
@@ -139,9 +145,21 @@ public class JournalController {
     }
 
     @PostMapping("{id:\\d+}/likes")
-    @ApiOperation("Likes a journal")
+    @Operation(summary = "Likes a journal")
     @CacheLock(autoDelete = false, traceRequest = true)
     public void like(@PathVariable("id") @CacheParam Integer id) {
+        getPublicJournal(id);
         journalService.increaseLike(id);
+    }
+
+    private Journal getPublicJournal(Integer journalId) {
+        if (journalId == null) {
+            throw new NotFoundException("not found");
+        }
+        Journal journal = journalService.getById(journalId);
+        if (!JournalType.PUBLIC.equals(journal.getType())) {
+            throw new NotFoundException("not found");
+        }
+        return journal;
     }
 }

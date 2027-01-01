@@ -2,9 +2,9 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.util.List;
-import javax.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -59,7 +59,7 @@ public class PostCommentController {
     }
 
     @GetMapping
-    @ApiOperation("Lists post comments")
+    @Operation(summary = "Lists post comments")
     public Page<PostCommentWithPostVO> pageBy(
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable,
         CommentQuery commentQuery) {
@@ -68,7 +68,7 @@ public class PostCommentController {
     }
 
     @GetMapping("latest")
-    @ApiOperation("Pages post latest comments")
+    @Operation(summary = "Pages post latest comments")
     public List<PostCommentWithPostVO> listLatest(
         @RequestParam(name = "top", defaultValue = "10") int top,
         @RequestParam(name = "status", required = false) CommentStatus status) {
@@ -80,7 +80,7 @@ public class PostCommentController {
     }
 
     @GetMapping("{postId:\\d+}/tree_view")
-    @ApiOperation("Lists post comments with tree view")
+    @Operation(summary = "Lists post comments with tree view")
     public Page<BaseCommentVO> listCommentTree(@PathVariable("postId") Integer postId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
@@ -89,7 +89,7 @@ public class PostCommentController {
     }
 
     @GetMapping("{postId:\\d+}/list_view")
-    @ApiOperation("Lists post comment with list view")
+    @Operation(summary = "Lists post comment with list view")
     public Page<BaseCommentWithParentVO> listComments(@PathVariable("postId") Integer postId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
@@ -98,14 +98,14 @@ public class PostCommentController {
     }
 
     @PostMapping
-    @ApiOperation("Creates a post comment (new or reply)")
+    @Operation(summary = "Creates a post comment (new or reply)")
     public BaseCommentDTO createBy(@RequestBody PostCommentParam postCommentParam) {
         PostComment createdPostComment = postCommentService.createBy(postCommentParam);
         return postCommentAssembler.convertTo(createdPostComment);
     }
 
     @PutMapping("{commentId:\\d+}/status/{status}")
-    @ApiOperation("Updates post comment status")
+    @Operation(summary = "Updates post comment status")
     public BaseCommentDTO updateStatusBy(@PathVariable("commentId") Long commentId,
         @PathVariable("status") CommentStatus status) {
         // Update comment status
@@ -114,7 +114,7 @@ public class PostCommentController {
     }
 
     @PutMapping("status/{status}")
-    @ApiOperation("Updates post comment status in batch")
+    @Operation(summary = "Updates post comment status in batch")
     public List<BaseCommentDTO> updateStatusInBatch(
         @PathVariable(name = "status") CommentStatus status,
         @RequestBody List<Long> ids) {
@@ -123,27 +123,27 @@ public class PostCommentController {
     }
 
     @DeleteMapping("{commentId:\\d+}")
-    @ApiOperation("Deletes post comment permanently and recursively")
+    @Operation(summary = "Deletes post comment permanently and recursively")
     public BaseCommentDTO deletePermanently(@PathVariable("commentId") Long commentId) {
         PostComment deletedPostComment = postCommentService.removeById(commentId);
         return postCommentAssembler.convertTo(deletedPostComment);
     }
 
     @DeleteMapping
-    @ApiOperation("Delete post comments permanently in batch by id array")
+    @Operation(summary = "Delete post comments permanently in batch by id array")
     public List<PostComment> deletePermanentlyInBatch(@RequestBody List<Long> ids) {
         return postCommentService.removeByIds(ids);
     }
 
     @GetMapping("{commentId:\\d+}")
-    @ApiOperation("Gets a post comment by comment id")
+    @Operation(summary = "Gets a post comment by comment id")
     public PostCommentWithPostVO getBy(@PathVariable("commentId") Long commentId) {
         PostComment comment = postCommentService.getById(commentId);
         return postCommentAssembler.convertToWithPostVo(comment);
     }
 
     @PutMapping("{commentId:\\d+}")
-    @ApiOperation("Updates a post comment")
+    @Operation(summary = "Updates a post comment")
     public BaseCommentDTO updateBy(@Valid @RequestBody PostCommentParam commentParam,
         @PathVariable("commentId") Long commentId) {
         PostComment commentToUpdate = postCommentService.getById(commentId);

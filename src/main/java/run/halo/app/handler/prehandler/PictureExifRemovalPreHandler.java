@@ -5,8 +5,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.imaging.ImageReadException;
-import org.apache.commons.imaging.ImageWriteException;
 import org.apache.commons.imaging.Imaging;
 import org.apache.commons.imaging.common.ImageMetadata;
 import org.apache.commons.imaging.formats.jpeg.JpegImageMetadata;
@@ -68,7 +66,7 @@ public class PictureExifRemovalPreHandler implements FilePreHandler {
             }
         } catch (IllegalArgumentException e) {
             log.info("Cannot parse to image format.");
-        } catch (ImageWriteException | ImageReadException | IOException e) {
+        } catch (IOException e) {
             log.info("Cannot get metadata from bytes.", e);
         } catch (Exception e) {
             log.info("Cannot check or remove Exif from bytes.", e);

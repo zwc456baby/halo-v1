@@ -2,15 +2,15 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.io.UnsupportedEncodingException;
 import java.net.URISyntaxException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import javax.validation.Valid;
-import org.apache.http.client.utils.URIBuilder;
+import org.apache.hc.core5.net.URIBuilder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -33,6 +33,7 @@ import run.halo.app.model.params.PostContentParam;
 import run.halo.app.model.params.PostParam;
 import run.halo.app.model.params.PostQuery;
 import run.halo.app.model.vo.PostDetailVO;
+import run.halo.app.security.util.PreviewTokenUtils;
 import run.halo.app.service.OptionService;
 import run.halo.app.service.PostService;
 import run.halo.app.service.assembler.PostAssembler;
@@ -70,7 +71,7 @@ public class PostController {
     }
 
     @GetMapping
-    @ApiOperation("Lists posts")
+    @Operation(summary = "Lists posts")
     public Page<? extends BasePostSimpleDTO> pageBy(
         @PageableDefault(sort = {"topPriority", "createTime"}, direction = DESC) Pageable pageable,
         PostQuery postQuery,
@@ -84,14 +85,14 @@ public class PostController {
     }
 
     @GetMapping("latest")
-    @ApiOperation("Pages latest post")
+    @Operation(summary = "Pages latest post")
     public List<BasePostMinimalDTO> pageLatest(
         @RequestParam(name = "top", defaultValue = "10") int top) {
         return postAssembler.convertToMinimal(postService.pageLatest(top).getContent());
     }
 
     @GetMapping("status/{status}")
-    @ApiOperation("Gets a page of post by post status")
+    @Operation(summary = "Gets a page of post by post status")
     public Page<? extends BasePostSimpleDTO> pageByStatus(
         @PathVariable(name = "status") PostStatus status,
         @RequestParam(value = "more", required = false, defaultValue = "false") Boolean more,
@@ -106,20 +107,20 @@ public class PostController {
     }
 
     @GetMapping("{postId:\\d+}")
-    @ApiOperation("Gets a post")
+    @Operation(summary = "Gets a post")
     public PostDetailVO getBy(@PathVariable("postId") Integer postId) {
         Post post = postService.getWithLatestContentById(postId);
         return postAssembler.convertToDetailVo(post);
     }
 
     @PutMapping("{postId:\\d+}/likes")
-    @ApiOperation("Likes a post")
+    @Operation(summary = "Likes a post")
     public void likes(@PathVariable("postId") Integer postId) {
         postService.increaseLike(postId);
     }
 
     @PostMapping
-    @ApiOperation("Creates a post")
+    @Operation(summary = "Creates a post")
     public PostDetailVO createBy(@Valid @RequestBody PostParam postParam,
         @RequestParam(value = "autoSave", required = false, defaultValue = "false") Boolean autoSave
     ) {
@@ -130,7 +131,7 @@ public class PostController {
     }
 
     @PutMapping("{postId:\\d+}")
-    @ApiOperation("Updates a post")
+    @Operation(summary = "Updates a post")
     public PostDetailVO updateBy(@Valid @RequestBody PostParam postParam,
         @PathVariable("postId") Integer postId,
         @RequestParam(value = "autoSave", required = false, defaultValue = "false") Boolean autoSave
@@ -144,7 +145,7 @@ public class PostController {
     }
 
     @PutMapping("{postId:\\d+}/status/{status}")
-    @ApiOperation("Updates post status")
+    @Operation(summary = "Updates post status")
     public BasePostMinimalDTO updateStatusBy(
         @PathVariable("postId") Integer postId,
         @PathVariable("status") PostStatus status) {
@@ -154,14 +155,14 @@ public class PostController {
     }
 
     @PutMapping("status/{status}")
-    @ApiOperation("Updates post status in batch")
+    @Operation(summary = "Updates post status in batch")
     public List<Post> updateStatusInBatch(@PathVariable(name = "status") PostStatus status,
         @RequestBody List<Integer> ids) {
         return postService.updateStatusByIds(ids, status);
     }
 
     @PutMapping("{postId:\\d+}/status/draft/content")
-    @ApiOperation("Updates draft")
+    @Operation(summary = "Updates draft")
     public BasePostDetailDTO updateDraftBy(
         @PathVariable("postId") Integer postId,
         @RequestBody PostContentParam contentParam) {
@@ -180,19 +181,19 @@ public class PostController {
     }
 
     @DeleteMapping("{postId:\\d+}")
-    @ApiOperation("Deletes a post permanently")
+    @Operation(summary = "Deletes a post permanently")
     public void deletePermanently(@PathVariable("postId") Integer postId) {
         postService.removeById(postId);
     }
 
     @DeleteMapping
-    @ApiOperation("Deletes posts permanently in batch by id array")
+    @Operation(summary = "Deletes posts permanently in batch by id array")
     public List<Post> deletePermanentlyInBatch(@RequestBody List<Integer> ids) {
         return postService.removeByIds(ids);
     }
 
     @GetMapping(value = {"preview/{postId:\\d+}", "{postId:\\d+}/preview"})
-    @ApiOperation("Gets a post preview link")
+    @Operation(summary = "Gets a post preview link")
     public String preview(@PathVariable("postId") Integer postId)
         throws UnsupportedEncodingException, URISyntaxException {
         Post post = postService.getById(postId);
@@ -203,8 +204,8 @@ public class PostController {
 
         String token = HaloUtils.simpleUUID();
 
-        // cache preview token
-        cacheStore.putAny(token, token, 10, TimeUnit.MINUTES);
+        // cache preview token, bound to the exact post
+        PreviewTokenUtils.store(cacheStore, PreviewTokenUtils.TYPE_POST, post.getId(), token);
 
         StringBuilder previewUrl = new StringBuilder();
 

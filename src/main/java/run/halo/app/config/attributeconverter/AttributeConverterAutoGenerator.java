@@ -7,9 +7,9 @@ import static net.bytebuddy.implementation.MethodDelegation.to;
 import static net.bytebuddy.matcher.ElementMatchers.isDefaultConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
 import java.lang.reflect.Modifier;
-import javax.persistence.AttributeConverter;
-import javax.persistence.Converter;
 import net.bytebuddy.ByteBuddy;
 import net.bytebuddy.NamingStrategy;
 import net.bytebuddy.description.type.TypeDescription;

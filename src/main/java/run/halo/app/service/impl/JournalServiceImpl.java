@@ -1,12 +1,12 @@
 package run.halo.app.service.impl;
 
+import jakarta.persistence.criteria.Predicate;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import javax.persistence.criteria.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
@@ -30,6 +30,7 @@ import run.halo.app.repository.JournalRepository;
 import run.halo.app.service.JournalCommentService;
 import run.halo.app.service.JournalService;
 import run.halo.app.service.base.AbstractCrudService;
+import run.halo.app.utils.HtmlSanitizer;
 import run.halo.app.utils.ServiceUtils;
 
 /**
@@ -106,6 +107,7 @@ public class JournalServiceImpl extends AbstractCrudService<Journal, Integer>
 
         JournalWithCmtCountDTO journalWithCmtCountDto = new JournalWithCmtCountDTO()
             .convertFrom(journal);
+        journalWithCmtCountDto.setContent(HtmlSanitizer.sanitize(journal.getContent()));
 
         journalWithCmtCountDto.setCommentCount(journalCommentService.countByStatusAndPostId(
             CommentStatus.PUBLISHED, journal.getId()));
@@ -130,6 +132,7 @@ public class JournalServiceImpl extends AbstractCrudService<Journal, Integer>
             .map(journal -> {
                 JournalWithCmtCountDTO journalWithCmtCountDTO =
                     new JournalWithCmtCountDTO().convertFrom(journal);
+                journalWithCmtCountDTO.setContent(HtmlSanitizer.sanitize(journal.getContent()));
                 // Set comment count
                 journalWithCmtCountDTO
                     .setCommentCount(journalCommentCountMap.getOrDefault(journal.getId(), 0L));

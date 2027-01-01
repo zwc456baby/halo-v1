@@ -1,6 +1,6 @@
 package run.halo.app.controller.content.api;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -35,13 +35,13 @@ public class OptionController {
     }
 
     @GetMapping("list_view")
-    @ApiOperation("Lists all options with list view")
+    @Operation(summary = "Lists all options with list view")
     public List<OptionDTO> listAll() {
         return optionService.listDtos();
     }
 
     @GetMapping("map_view")
-    @ApiOperation("Lists options with map view")
+    @Operation(summary = "Lists options with map view")
     public Map<String, Object> listAllWithMapView(
         @Deprecated(since = "1.4.8", forRemoval = true)
         @RequestParam(value = "key", required = false) List<String> keyList,
@@ -62,14 +62,14 @@ public class OptionController {
     }
 
     @GetMapping("keys/{key}")
-    @ApiOperation("Gets option value by option key")
+    @Operation(summary = "Gets option value by option key")
     public BaseResponse<Object> getBy(@PathVariable("key") String key) {
         Object optionValue = optionService.getByKey(key).orElse(null);
         return BaseResponse.ok(optionValue);
     }
 
     @GetMapping("comment")
-    @ApiOperation("Options for comment(@deprecated, use /bulk api instead of this.)")
+    @Operation(summary = "Options for comment(@deprecated, use /bulk api instead of this.)")
     @Deprecated
     public Map<String, Object> comment() {
         List<String> keys = new ArrayList<>();

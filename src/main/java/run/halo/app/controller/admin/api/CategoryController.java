@@ -2,11 +2,11 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.ASC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import javax.validation.Valid;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.SortDefault;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -46,13 +46,13 @@ public class CategoryController {
     }
 
     @GetMapping("{categoryId:\\d+}")
-    @ApiOperation("Gets category detail")
+    @Operation(summary = "Gets category detail")
     public CategoryDTO getBy(@PathVariable("categoryId") Integer categoryId) {
         return categoryService.convertTo(categoryService.getById(categoryId));
     }
 
     @GetMapping
-    @ApiOperation("Lists all categories")
+    @Operation(summary = "Lists all categories")
     public List<? extends CategoryDTO> listAll(
         @SortDefault(sort = "priority", direction = ASC) Sort sort,
         @RequestParam(name = "more", required = false, defaultValue = "false") boolean more) {
@@ -64,14 +64,14 @@ public class CategoryController {
     }
 
     @GetMapping("tree_view")
-    @ApiOperation("List all categories as tree")
+    @Operation(summary = "List all categories as tree")
     public List<CategoryVO> listAsTree(
         @SortDefault(sort = "priority", direction = ASC) Sort sort) {
         return categoryService.listAsTree(sort);
     }
 
     @PostMapping
-    @ApiOperation("Creates category")
+    @Operation(summary = "Creates category")
     public CategoryDTO createBy(@RequestBody @Valid CategoryParam categoryParam) {
         // Convert to category
         Category category = categoryParam.convertTo();
@@ -81,7 +81,7 @@ public class CategoryController {
     }
 
     @PutMapping("{categoryId:\\d+}")
-    @ApiOperation("Updates category")
+    @Operation(summary = "Updates category")
     public CategoryDTO updateBy(@PathVariable("categoryId") Integer categoryId,
         @RequestBody @Valid CategoryParam categoryParam
     ) {
@@ -91,7 +91,7 @@ public class CategoryController {
     }
 
     @PutMapping("/batch")
-    @ApiOperation("Updates category in batch")
+    @Operation(summary = "Updates category in batch")
     public List<CategoryDTO> updateBatchBy(@RequestBody List<@Valid CategoryParam> categoryParams) {
         List<Category> categoriesToUpdate = categoryParams.stream()
             .filter(categoryParam -> Objects.nonNull(categoryParam.getId()))
@@ -105,7 +105,7 @@ public class CategoryController {
     }
 
     @DeleteMapping("{categoryId:\\d+}")
-    @ApiOperation("Deletes category")
+    @Operation(summary = "Deletes category")
     public void deletePermanently(@PathVariable("categoryId") Integer categoryId) {
         categoryService.removeCategoryAndPostCategoryBy(categoryId);
     }

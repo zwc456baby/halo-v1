@@ -2,7 +2,7 @@ package run.halo.app.controller.content.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.SortDefault;
@@ -31,13 +31,13 @@ public class LinkController {
     }
 
     @GetMapping
-    @ApiOperation("List all links")
+    @Operation(summary = "List all links")
     public List<LinkDTO> listLinks(@SortDefault(sort = "createTime", direction = DESC) Sort sort) {
         return linkService.listDtos(sort);
     }
 
     @GetMapping("team_view")
-    @ApiOperation("List all links with team view")
+    @Operation(summary = "List all links with team view")
     public List<LinkTeamVO> listTeamVos(Sort sort) {
         return linkService.listTeamVos(sort);
     }

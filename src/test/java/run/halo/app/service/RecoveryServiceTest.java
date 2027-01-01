@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -54,6 +55,6 @@ class RecoveryServiceTest {
 
         Path path = Paths.get(migrationUrl.toURI());
 
-        return new String(Files.readAllBytes(path));
+        return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
     }
 }

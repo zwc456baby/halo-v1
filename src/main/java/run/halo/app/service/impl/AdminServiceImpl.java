@@ -7,9 +7,11 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
@@ -22,6 +24,7 @@ import run.halo.app.cache.AbstractStringCacheStore;
 import run.halo.app.config.properties.HaloProperties;
 import run.halo.app.event.logger.LogEvent;
 import run.halo.app.exception.BadRequestException;
+import run.halo.app.exception.ForbiddenException;
 import run.halo.app.exception.NotFoundException;
 import run.halo.app.exception.ServiceException;
 import run.halo.app.mail.MailService;
@@ -43,6 +46,7 @@ import run.halo.app.service.AdminService;
 import run.halo.app.service.OptionService;
 import run.halo.app.service.UserService;
 import run.halo.app.utils.HaloUtils;
+import run.halo.app.utils.ServletUtils;
 import run.halo.app.utils.TwoFactorAuthUtils;
 import run.halo.app.utils.ValidationUtils;
 
@@ -56,6 +60,17 @@ import run.halo.app.utils.ValidationUtils;
 @Slf4j
 @Service
 public class AdminServiceImpl implements AdminService {
+
+    private static final String LOGIN_FAILURE_PREFIX = "halo.login.failure";
+    private static final String TOTP_FAILURE_PREFIX = "halo.totp.failure";
+    private static final int MAX_LOGIN_FAILURES = 10;
+    private static final int MAX_TOTP_FAILURES = 5;
+    private static final long LOGIN_FAILURE_TTL_MINUTES = 10;
+    private static final long TOTP_FAILURE_TTL_MINUTES = 5;
+
+    private static final String RESET_CODE_KEY = "halo.password.reset.code";
+    private static final String RESET_ATTEMPTS_KEY = "halo.password.reset.attempts";
+    private static final int MAX_RESET_ATTEMPTS = 5;
 
     private final OptionService optionService;
 
@@ -84,15 +99,15 @@ public class AdminServiceImpl implements AdminService {
         this.eventPublisher = eventPublisher;
     }
 
-
     @Override
     @NonNull
     public User authenticate(@NonNull LoginParam loginParam) {
         Assert.notNull(loginParam, "Login param must not be null");
 
         String username = loginParam.getUsername();
+        checkFailureLimit(LOGIN_FAILURE_PREFIX, username, MAX_LOGIN_FAILURES);
 
-        String mismatchTip = "用户名或者密码不正确";
+        String mismatchTip = "用户名或密码不正确";
 
         final User user;
 
@@ -103,6 +118,7 @@ public class AdminServiceImpl implements AdminService {
                 userService.getByUsernameOfNonNull(username);
         } catch (NotFoundException e) {
             log.error("Failed to find user by name: " + username);
+            recordFailure(LOGIN_FAILURE_PREFIX, username, LOGIN_FAILURE_TTL_MINUTES);
             eventPublisher.publishEvent(
                 new LogEvent(this, loginParam.getUsername(), LogType.LOGIN_FAILED,
                     loginParam.getUsername()));
@@ -114,6 +130,7 @@ public class AdminServiceImpl implements AdminService {
 
         if (!userService.passwordMatch(user, loginParam.getPassword())) {
             // If the password is mismatch
+            recordFailure(LOGIN_FAILURE_PREFIX, username, LOGIN_FAILURE_TTL_MINUTES);
             eventPublisher.publishEvent(
                 new LogEvent(this, loginParam.getUsername(), LogType.LOGIN_FAILED,
                     loginParam.getUsername()));
@@ -121,6 +138,7 @@ public class AdminServiceImpl implements AdminService {
             throw new BadRequestException(mismatchTip);
         }
 
+        clearFailures(LOGIN_FAILURE_PREFIX, username);
         return user;
     }
 
@@ -132,10 +150,20 @@ public class AdminServiceImpl implements AdminService {
 
         // check authCode
         if (MFAType.useMFA(user.getMfaType())) {
+            checkFailureLimit(TOTP_FAILURE_PREFIX, user.getUsername(), MAX_TOTP_FAILURES);
             if (StringUtils.isBlank(loginParam.getAuthcode())) {
+                recordFailure(TOTP_FAILURE_PREFIX, user.getUsername(),
+                    TOTP_FAILURE_TTL_MINUTES);
                 throw new BadRequestException("请输入两步验证码");
             }
-            TwoFactorAuthUtils.validateTFACode(user.getMfaKey(), loginParam.getAuthcode());
+            try {
+                TwoFactorAuthUtils.validateTFACode(user.getMfaKey(), loginParam.getAuthcode());
+            } catch (RuntimeException e) {
+                recordFailure(TOTP_FAILURE_PREFIX, user.getUsername(),
+                    TOTP_FAILURE_TTL_MINUTES);
+                throw e;
+            }
+            clearFailures(TOTP_FAILURE_PREFIX, user.getUsername());
         }
 
         if (SecurityContextHolder.getContext().isAuthenticated()) {
@@ -157,26 +185,13 @@ public class AdminServiceImpl implements AdminService {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
         if (authentication == null) {
-            throw new BadRequestException("您尚未登录，因此无法注销");
+            throw new BadRequestException("您还未登录，无法注销");
         }
 
         // Get current user
         User user = authentication.getDetail().getUser();
 
-        // Clear access token
-        cacheStore.getAny(SecurityUtils.buildAccessTokenKey(user), String.class)
-            .ifPresent(accessToken -> {
-                // Delete token
-                cacheStore.delete(SecurityUtils.buildTokenAccessKey(accessToken));
-                cacheStore.delete(SecurityUtils.buildAccessTokenKey(user));
-            });
-
-        // Clear refresh token
-        cacheStore.getAny(SecurityUtils.buildRefreshTokenKey(user), String.class)
-            .ifPresent(refreshToken -> {
-                cacheStore.delete(SecurityUtils.buildTokenRefreshKey(refreshToken));
-                cacheStore.delete(SecurityUtils.buildRefreshTokenKey(user));
-            });
+        invalidateTokens(user);
 
         eventPublisher.publishEvent(
             new LogEvent(this, user.getUsername(), LogType.LOGGED_OUT, user.getNickname()));
@@ -186,32 +201,39 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     public void sendResetPasswordCode(ResetPasswordSendCodeParam param) {
-        cacheStore.getAny("code", String.class).ifPresent(code -> {
-            throw new ServiceException("已经获取过验证码，不能重复获取");
+        if (StringUtils.isBlank(param.getUsername()) || StringUtils.isBlank(param.getEmail())) {
+            throw new ServiceException("用户名和邮箱不能为空");
+        }
+        cacheStore.getAny(RESET_CODE_KEY, String.class).ifPresent(code -> {
+            throw new ServiceException("已经获取过验证码，请勿重复获取");
         });
 
         if (!userService.verifyUser(param.getUsername(), param.getEmail())) {
-            throw new ServiceException("用户名或者邮箱验证错误");
+            throw new ServiceException("用户不存在或邮箱验证失败");
         }
 
         // Gets random code.
         String code = RandomStringUtils.randomNumeric(6);
 
-        log.info("Got reset password code:{}", code);
+        log.debug("Got reset password code length: {}", code.length());
 
         // Cache code.
-        cacheStore.putAny("code", code, 5, TimeUnit.MINUTES);
+        cacheStore.putAny(RESET_CODE_KEY, code, 5, TimeUnit.MINUTES);
+        cacheStore.delete(RESET_ATTEMPTS_KEY);
 
         Boolean emailEnabled =
             optionService.getByPropertyOrDefault(EmailProperties.ENABLED, Boolean.class, false);
 
         if (!emailEnabled) {
-            throw new ServiceException("未启用 SMTP 服务，无法发送邮件，但是你可以通过系统日志找到验证码");
+            // Keep Halo 1.x behavior: when SMTP is disabled the administrator can read the code
+            // from the server log.
+            log.info("Reset password code: {} (SMTP is disabled)", code);
+            throw new ServiceException("未开启 SMTP 服务，无法发送邮件。请通过系统日志找到验证码");
         }
 
         // Send email to administrator.
-        String content = "您正在进行密码重置操作，如不是本人操作，请尽快做好相应措施。密码重置验证码如下（五分钟有效）：\n" + code;
-        mailService.sendTextMail(param.getEmail(), "找回密码验证码", content);
+        String content = "您正在重置博客管理后台的密码，如不是本人操作请忽略。本次验证码如下，五分钟内有效：\n" + code;
+        mailService.sendTextMail(param.getEmail(), "博客重置验证码", content);
     }
 
     @Override
@@ -224,19 +246,29 @@ public class AdminServiceImpl implements AdminService {
             throw new ServiceException("密码不能为空");
         }
 
+        Integer attempts = cacheStore.getAny(RESET_ATTEMPTS_KEY, Integer.class).orElse(0);
+        if (attempts >= MAX_RESET_ATTEMPTS) {
+            cacheStore.delete(RESET_CODE_KEY);
+            cacheStore.delete(RESET_ATTEMPTS_KEY);
+            throw new ServiceException("验证码错误次数过多，请重新获取验证码");
+        }
+
         if (!userService.verifyUser(param.getUsername(), param.getEmail())) {
-            throw new ServiceException("用户名或者邮箱验证错误");
+            recordResetFailure();
+            throw new ServiceException("用户不存在或邮箱验证失败");
         }
 
         // verify code
-        String code = cacheStore.getAny("code", String.class)
-            .orElseThrow(() -> new ServiceException("未获取过验证码"));
-        if (!code.equals(param.getCode())) {
+        String code = cacheStore.getAny(RESET_CODE_KEY, String.class)
+            .orElseThrow(() -> new ServiceException("未获取到验证码"));
+        if (!MessageDigest.isEqual(code.getBytes(StandardCharsets.UTF_8),
+            param.getCode().getBytes(StandardCharsets.UTF_8))) {
+            recordResetFailure();
             throw new ServiceException("验证码不正确");
         }
 
         User user =
-            userService.getCurrentUser().orElseThrow(() -> new ServiceException("未查询到博主信息"));
+            userService.getCurrentUser().orElseThrow(() -> new ServiceException("未查询到用户信息"));
 
         // reset password
         userService.setPassword(user, param.getPassword());
@@ -244,8 +276,20 @@ public class AdminServiceImpl implements AdminService {
         // Update this user
         userService.update(user);
 
-        // clear code cache
-        cacheStore.delete("code");
+        // clear code cache and invalidate existing tokens
+        cacheStore.delete(RESET_CODE_KEY);
+        cacheStore.delete(RESET_ATTEMPTS_KEY);
+        invalidateTokens(user);
+    }
+
+    private void recordResetFailure() {
+        Integer attempts = cacheStore.getAny(RESET_ATTEMPTS_KEY, Integer.class).orElse(0) + 1;
+        if (attempts >= MAX_RESET_ATTEMPTS) {
+            cacheStore.delete(RESET_CODE_KEY);
+            cacheStore.delete(RESET_ATTEMPTS_KEY);
+        } else {
+            cacheStore.putAny(RESET_ATTEMPTS_KEY, attempts, 10, TimeUnit.MINUTES);
+        }
     }
 
     @Override
@@ -273,18 +317,16 @@ public class AdminServiceImpl implements AdminService {
         Integer userId =
             cacheStore.getAny(SecurityUtils.buildTokenRefreshKey(refreshToken), Integer.class)
                 .orElseThrow(
-                    () -> new BadRequestException("登录状态已失效，请重新登录").setErrorData(refreshToken));
+                    () -> new BadRequestException("登录状态已失效，请重新登录")
+                        .setErrorData(refreshToken));
 
         // Get user info
         User user = userService.getById(userId);
+        userService.mustNotExpire(user);
 
         // Remove all token
-        cacheStore.getAny(SecurityUtils.buildAccessTokenKey(user), String.class)
-            .ifPresent(
-                accessToken -> cacheStore.delete(SecurityUtils.buildTokenAccessKey(accessToken)));
+        invalidateTokens(user);
         cacheStore.delete(SecurityUtils.buildTokenRefreshKey(refreshToken));
-        cacheStore.delete(SecurityUtils.buildAccessTokenKey(user));
-        cacheStore.delete(SecurityUtils.buildRefreshTokenKey(user));
 
         return buildAuthToken(user);
     }
@@ -321,9 +363,68 @@ public class AdminServiceImpl implements AdminService {
         return token;
     }
 
+    private void invalidateTokens(User user) {
+        cacheStore.getAny(SecurityUtils.buildAccessTokenKey(user), String.class)
+            .ifPresent(accessToken -> {
+                cacheStore.delete(SecurityUtils.buildTokenAccessKey(accessToken));
+                cacheStore.delete(SecurityUtils.buildAccessTokenKey(user));
+            });
+        cacheStore.getAny(SecurityUtils.buildRefreshTokenKey(user), String.class)
+            .ifPresent(refreshToken -> {
+                cacheStore.delete(SecurityUtils.buildTokenRefreshKey(refreshToken));
+                cacheStore.delete(SecurityUtils.buildRefreshTokenKey(user));
+            });
+        cacheStore.delete(SecurityUtils.buildAccessTokenKey(user));
+        cacheStore.delete(SecurityUtils.buildRefreshTokenKey(user));
+    }
+
+    private void checkFailureLimit(String prefix, String username, int max) {
+        if (StringUtils.isBlank(username)) {
+            return;
+        }
+        String ipKey = ipKey(prefix);
+        String userKey = userKey(prefix, username);
+        int ipFailures = cacheStore.getAny(ipKey, Integer.class).orElse(0);
+        int userFailures = cacheStore.getAny(userKey, Integer.class).orElse(0);
+        if (ipFailures >= max || userFailures >= max) {
+            throw new ForbiddenException("Too many failed attempts, please try again later");
+        }
+    }
+
+    private void recordFailure(String prefix, String username, long ttlMinutes) {
+        increment(ipKey(prefix), ttlMinutes);
+        if (StringUtils.isNotBlank(username)) {
+            increment(userKey(prefix, username), ttlMinutes);
+        }
+    }
+
+    private void clearFailures(String prefix, String username) {
+        cacheStore.delete(ipKey(prefix));
+        if (StringUtils.isNotBlank(username)) {
+            cacheStore.delete(userKey(prefix, username));
+        }
+    }
+
+    private void increment(String key, long ttlMinutes) {
+        int count = cacheStore.getAny(key, Integer.class).orElse(0) + 1;
+        cacheStore.putAny(key, count, ttlMinutes, TimeUnit.MINUTES);
+    }
+
+    private String ipKey(String prefix) {
+        return prefix + ".ip." + StringUtils.defaultIfBlank(ServletUtils.getRequestIp(), "unknown");
+    }
+
+    private String userKey(String prefix, String username) {
+        return prefix + ".user." + username.toLowerCase(Locale.ROOT);
+    }
+
     @Override
     public String getLogFiles(@NonNull Long lines) {
         Assert.notNull(lines, "Lines must not be null");
+        if (lines <= 0) {
+            throw new BadRequestException("Lines must be greater than 0");
+        }
+        long maxLines = Math.min(lines, 10000L);
 
         File file = new File(haloProperties.getWorkDir(), LOG_PATH);
 
@@ -352,26 +453,28 @@ public class AdminServiceImpl implements AdminService {
                         linesArray.add(new String(line.getBytes(StandardCharsets.ISO_8859_1),
                             StandardCharsets.UTF_8));
                         count++;
-                        if (count == lines) {
+                        if (count == maxLines) {
                             break;
                         }
                     }
                 }
                 if (pos == 0) {
                     randomAccessFile.seek(0);
-                    linesArray.add(new String(
-                        randomAccessFile.readLine().getBytes(StandardCharsets.ISO_8859_1),
-                        StandardCharsets.UTF_8));
+                    String line = randomAccessFile.readLine();
+                    if (line != null) {
+                        linesArray.add(new String(line.getBytes(StandardCharsets.ISO_8859_1),
+                            StandardCharsets.UTF_8));
+                    }
                 }
             }
         } catch (Exception e) {
-            throw new ServiceException("读取日志失败", e);
+            throw new ServiceException("Failed to read log file", e);
         } finally {
             if (randomAccessFile != null) {
                 try {
                     randomAccessFile.close();
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    log.warn("Failed to close log file", e);
                 }
             }
         }

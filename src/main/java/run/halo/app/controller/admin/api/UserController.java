@@ -1,9 +1,9 @@
 package run.halo.app.controller.admin.api;
 
-import io.swagger.annotations.ApiOperation;
-import javax.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import java.util.Base64;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.util.Base64Utils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -43,13 +43,13 @@ public class UserController {
     }
 
     @GetMapping("profiles")
-    @ApiOperation("Gets user profile")
+    @Operation(summary = "Gets user profile")
     public UserDTO getProfile(User user) {
         return new UserDTO().convertFrom(user);
     }
 
     @PutMapping("profiles")
-    @ApiOperation("Updates user profile")
+    @Operation(summary = "Updates user profile")
     @DisableOnCondition
     public UserDTO updateProfile(@RequestBody UserParam userParam, User user) {
         // Validate the user param
@@ -63,7 +63,7 @@ public class UserController {
     }
 
     @PutMapping("profiles/password")
-    @ApiOperation("Updates user's password")
+    @Operation(summary = "Updates user's password")
     @DisableOnCondition
     public BaseResponse<String> updatePassword(@RequestBody @Valid PasswordParam passwordParam,
         User user) {
@@ -73,7 +73,7 @@ public class UserController {
     }
 
     @PutMapping("mfa/generate")
-    @ApiOperation("Generate Multi-Factor Auth qr image")
+    @Operation(summary = "Generate Multi-Factor Auth qr image")
     @DisableOnCondition
     public MultiFactorAuthVO generateMFAQrImage(
         @RequestBody MultiFactorAuthParam multiFactorAuthParam, User user) {
@@ -83,7 +83,7 @@ public class UserController {
                 String optAuthUrl =
                     TwoFactorAuthUtils.generateOtpAuthUrl(user.getNickname(), mfaKey);
                 String qrImageBase64 = "data:image/png;base64,"
-                    + Base64Utils.encodeToString(
+                    + Base64.getEncoder().encodeToString(
                     HaloUtils.generateQrCodeToPng(optAuthUrl, 128, 128));
                 return new MultiFactorAuthVO(qrImageBase64, optAuthUrl, mfaKey, MFAType.TFA_TOTP);
             } else {
@@ -95,7 +95,7 @@ public class UserController {
     }
 
     @PutMapping("mfa/update")
-    @ApiOperation("Updates user's Multi Factor Auth")
+    @Operation(summary = "Updates user's Multi Factor Auth")
     @CacheLock(autoDelete = false, prefix = "mfa")
     @DisableOnCondition
     public MultiFactorAuthVO updateMFAuth(

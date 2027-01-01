@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
+import org.springframework.web.util.HtmlUtils;
 import run.halo.app.controller.content.auth.CategoryAuthentication;
 import run.halo.app.model.dto.CategoryDTO;
 import run.halo.app.model.entity.Category;
@@ -102,6 +103,7 @@ public class CategoryModel {
         }
 
         CategoryDTO categoryDTO = categoryService.convertTo(category);
+        categoryDTO.setPassword(null);
 
         final Pageable pageable = PageRequest.of(page - 1,
             optionService.getArchivesPageSize(),
@@ -112,7 +114,7 @@ public class CategoryModel {
 
         // Generate meta description.
         if (StringUtils.isNotEmpty(category.getDescription())) {
-            model.addAttribute("meta_description", category.getDescription());
+            model.addAttribute("meta_description", HtmlUtils.htmlEscape(category.getDescription()));
         } else {
             model.addAttribute("meta_description", optionService.getSeoDescription());
         }

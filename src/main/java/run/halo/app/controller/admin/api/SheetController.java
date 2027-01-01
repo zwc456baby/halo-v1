@@ -2,13 +2,13 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import javax.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -31,6 +31,7 @@ import run.halo.app.model.params.PostContentParam;
 import run.halo.app.model.params.SheetParam;
 import run.halo.app.model.vo.SheetDetailVO;
 import run.halo.app.model.vo.SheetListVO;
+import run.halo.app.security.util.PreviewTokenUtils;
 import run.halo.app.service.OptionService;
 import run.halo.app.service.SheetService;
 import run.halo.app.service.assembler.SheetAssembler;
@@ -66,14 +67,14 @@ public class SheetController {
     }
 
     @GetMapping("{sheetId:\\d+}")
-    @ApiOperation("Gets a sheet")
+    @Operation(summary = "Gets a sheet")
     public SheetDetailVO getBy(@PathVariable("sheetId") Integer sheetId) {
         Sheet sheet = sheetService.getWithLatestContentById(sheetId);
         return sheetAssembler.convertToDetailVo(sheet);
     }
 
     @GetMapping
-    @ApiOperation("Gets a page of sheet")
+    @Operation(summary = "Gets a page of sheet")
     public Page<SheetListVO> pageBy(
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable) {
         Page<Sheet> sheetPage = sheetService.pageBy(pageable);
@@ -81,13 +82,13 @@ public class SheetController {
     }
 
     @GetMapping("independent")
-    @ApiOperation("Lists independent sheets")
+    @Operation(summary = "Lists independent sheets")
     public List<IndependentSheetDTO> independentSheets() {
         return sheetService.listIndependentSheets();
     }
 
     @PostMapping
-    @ApiOperation("Creates a sheet")
+    @Operation(summary = "Creates a sheet")
     public SheetDetailVO createBy(@RequestBody @Valid SheetParam sheetParam,
         @RequestParam(value = "autoSave", required = false, defaultValue = "false")
             Boolean autoSave) {
@@ -97,7 +98,7 @@ public class SheetController {
     }
 
     @PutMapping("{sheetId:\\d+}")
-    @ApiOperation("Updates a sheet")
+    @Operation(summary = "Updates a sheet")
     public SheetDetailVO updateBy(
         @PathVariable("sheetId") Integer sheetId,
         @RequestBody @Valid SheetParam sheetParam,
@@ -113,7 +114,7 @@ public class SheetController {
     }
 
     @PutMapping("{sheetId:\\d+}/{status}")
-    @ApiOperation("Updates a sheet")
+    @Operation(summary = "Updates a sheet")
     public void updateStatusBy(
         @PathVariable("sheetId") Integer sheetId,
         @PathVariable("status") PostStatus status) {
@@ -127,7 +128,7 @@ public class SheetController {
     }
 
     @PutMapping("{sheetId:\\d+}/status/draft/content")
-    @ApiOperation("Updates draft")
+    @Operation(summary = "Updates draft")
     public BasePostDetailDTO updateDraftBy(
         @PathVariable("sheetId") Integer sheetId,
         @RequestBody PostContentParam contentParam) {
@@ -141,14 +142,14 @@ public class SheetController {
     }
 
     @DeleteMapping("{sheetId:\\d+}")
-    @ApiOperation("Deletes a sheet")
+    @Operation(summary = "Deletes a sheet")
     public SheetDetailVO deleteBy(@PathVariable("sheetId") Integer sheetId) {
         Sheet sheet = sheetService.removeById(sheetId);
         return sheetAssembler.convertToDetailVo(sheet);
     }
 
     @GetMapping("preview/{sheetId:\\d+}")
-    @ApiOperation("Gets a sheet preview link")
+    @Operation(summary = "Gets a sheet preview link")
     public String preview(@PathVariable("sheetId") Integer sheetId)
         throws UnsupportedEncodingException {
         Sheet sheet = sheetService.getById(sheetId);
@@ -159,8 +160,8 @@ public class SheetController {
 
         String token = HaloUtils.simpleUUID();
 
-        // cache preview token
-        cacheStore.putAny(token, token, 10, TimeUnit.MINUTES);
+        // cache preview token, bound to the exact sheet
+        PreviewTokenUtils.store(cacheStore, PreviewTokenUtils.TYPE_SHEET, sheet.getId(), token);
 
         StringBuilder previewUrl = new StringBuilder();
 

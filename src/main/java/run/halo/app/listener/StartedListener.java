@@ -17,7 +17,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.SystemUtils;
 import org.eclipse.jgit.storage.file.WindowCacheConfig;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.internal.jdbc.JdbcUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ansi.AnsiColor;
@@ -112,12 +111,17 @@ public class StartedListener implements ApplicationListener<ApplicationStartedEv
     private void migrate() throws SQLException {
         log.info("Starting migrate database...");
 
+        String flywayUrl = url;
+        if (url.startsWith("jdbc:h2:") && !url.toUpperCase().contains("MODE=")) {
+            // Legacy migration scripts use MySQL-style ALTER TABLE ... MODIFY syntax.
+            flywayUrl = url + ";MODE=MySQL";
+        }
         Flyway flyway = Flyway
             .configure()
             .locations("classpath:/migration")
             .baselineVersion("1")
             .baselineOnMigrate(true)
-            .dataSource(url, username, password)
+            .dataSource(flywayUrl, username, password)
             .load();
         flyway.repair();
         flyway.migrate();
@@ -126,7 +130,7 @@ public class StartedListener implements ApplicationListener<ApplicationStartedEv
         Connection connection = flyway.getConfiguration().getDataSource().getConnection();
 
         // Gets database metadata
-        DatabaseMetaData databaseMetaData = JdbcUtils.getDatabaseMetaData(connection);
+        DatabaseMetaData databaseMetaData = connection.getMetaData();
 
         // Gets database product name
         HaloConst.DATABASE_PRODUCT_NAME = databaseMetaData.getDatabaseProductName() + " "
@@ -159,7 +163,13 @@ public class StartedListener implements ApplicationListener<ApplicationStartedEv
 
                 // Create new file system for jar
                 FileSystem fileSystem = getFileSystem(themeUri);
-                source = fileSystem.getPath("/BOOT-INF/classes/" + ThemeService.THEME_FOLDER);
+                Path bootClassesPath =
+                    fileSystem.getPath("/BOOT-INF/classes/" + ThemeService.THEME_FOLDER);
+                if (Files.notExists(bootClassesPath)) {
+                    // Spring Boot 3.2+ nested jar file system is rooted at BOOT-INF/classes.
+                    bootClassesPath = fileSystem.getPath("/" + ThemeService.THEME_FOLDER);
+                }
+                source = bootClassesPath;
             } else {
                 source = Paths.get(themeUri);
             }

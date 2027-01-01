@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
+import org.springframework.web.util.HtmlUtils;
 import run.halo.app.cache.AbstractStringCacheStore;
 import run.halo.app.controller.content.auth.PostAuthentication;
 import run.halo.app.exception.ForbiddenException;
@@ -25,6 +26,7 @@ import run.halo.app.model.enums.PostStatus;
 import run.halo.app.model.vo.ArchiveYearVO;
 import run.halo.app.model.vo.PostDetailVO;
 import run.halo.app.model.vo.PostListVO;
+import run.halo.app.security.util.PreviewTokenUtils;
 import run.halo.app.service.CategoryService;
 import run.halo.app.service.OptionService;
 import run.halo.app.service.PostCategoryService;
@@ -100,11 +102,8 @@ public class PostModel {
             // then verify the token.
 
             // verify token
-            String cachedToken = cacheStore.getAny(token, String.class)
-                .orElseThrow(() -> new ForbiddenException("您没有该文章的访问权限"));
-            if (!cachedToken.equals(token)) {
-                throw new ForbiddenException("您没有该文章的访问权限");
-            }
+            PreviewTokenUtils.validate(cacheStore, PreviewTokenUtils.TYPE_POST, post.getId(),
+                token);
         } else if (PostStatus.DRAFT.equals(post.getStatus())) {
             // Drafts are not allowed bo be accessed by outsiders.
             throw new NotFoundException("查询不到该文章的信息");
@@ -138,10 +137,11 @@ public class PostModel {
 
         // Generate meta keywords.
         if (StringUtils.isNotEmpty(post.getMetaKeywords())) {
-            model.addAttribute("meta_keywords", post.getMetaKeywords());
+            model.addAttribute("meta_keywords", HtmlUtils.htmlEscape(post.getMetaKeywords()));
         } else {
             model.addAttribute("meta_keywords",
-                tags.stream().map(Tag::getName).collect(Collectors.joining(",")));
+                HtmlUtils.htmlEscape(tags.stream().map(Tag::getName)
+                    .collect(Collectors.joining(","))));
         }
 
         model.addAttribute("is_post", true);
@@ -157,10 +157,10 @@ public class PostModel {
 
         // Generate meta description.
         if (StringUtils.isNotEmpty(post.getMetaDescription())) {
-            model.addAttribute("meta_description", post.getMetaDescription());
+            model.addAttribute("meta_description", HtmlUtils.htmlEscape(post.getMetaDescription()));
         } else {
             model.addAttribute("meta_description",
-                postService.generateDescription(postDetail.getContent()));
+                HtmlUtils.htmlEscape(postService.generateDescription(postDetail.getContent())));
         }
 
 

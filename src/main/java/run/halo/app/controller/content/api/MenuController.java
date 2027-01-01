@@ -2,7 +2,7 @@ package run.halo.app.controller.content.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.SortDefault;
@@ -31,13 +31,13 @@ public class MenuController {
     }
 
     @GetMapping
-    @ApiOperation("Lists all menus")
+    @Operation(summary = "Lists all menus")
     public List<MenuDTO> listAll(@SortDefault(sort = "priority", direction = DESC) Sort sort) {
         return menuService.listDtos(sort);
     }
 
     @GetMapping(value = "tree_view")
-    @ApiOperation("Lists menus with tree view")
+    @Operation(summary = "Lists menus with tree view")
     public List<MenuVO> listMenusTree(
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
         return menuService.listAsTree(sort);

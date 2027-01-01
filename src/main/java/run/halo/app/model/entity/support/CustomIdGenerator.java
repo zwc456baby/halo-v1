@@ -1,21 +1,35 @@
 package run.halo.app.model.entity.support;
 
-import java.io.Serializable;
 import org.hibernate.engine.spi.SharedSessionContractImplementor;
+import org.hibernate.generator.BeforeExecutionGenerator;
+import org.hibernate.generator.EventType;
 import org.hibernate.id.IdentityGenerator;
 import run.halo.app.utils.ReflectionUtils;
 
 /**
- * @author ryanwang
- * @date 2020-03-16
+ * Identity id generator that also allows explicitly assigned identifiers, preserving Halo's
+ * legacy behavior for data imports.
  */
-public class CustomIdGenerator extends IdentityGenerator {
+public class CustomIdGenerator extends IdentityGenerator implements BeforeExecutionGenerator {
+
     @Override
-    public Serializable generate(SharedSessionContractImplementor session, Object object) {
-        Object id = ReflectionUtils.getFieldValue("id", object);
-        if (id != null) {
-            return (Serializable) id;
-        }
-        return super.generate(session, object);
+    public boolean allowAssignedIdentifiers() {
+        return true;
+    }
+
+    @Override
+    public boolean generatedOnExecution() {
+        return true;
+    }
+
+    @Override
+    public boolean generatedOnExecution(Object entity, SharedSessionContractImplementor session) {
+        return ReflectionUtils.getFieldValue("id", entity) == null;
+    }
+
+    @Override
+    public Object generate(SharedSessionContractImplementor session, Object owner,
+        Object currentValue, EventType eventType) {
+        return currentValue;
     }
 }

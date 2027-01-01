@@ -2,10 +2,10 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
-import javax.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -43,32 +43,32 @@ public class OptionController {
     }
 
     @GetMapping
-    @ApiOperation("Lists options")
+    @Operation(summary = "Lists options")
     public List<OptionDTO> listAll() {
         return optionService.listDtos();
     }
 
     @PostMapping("saving")
-    @ApiOperation("Saves options")
+    @Operation(summary = "Saves options")
     @DisableOnCondition
     public void saveOptions(@Valid @RequestBody List<OptionParam> optionParams) {
         optionService.save(optionParams);
     }
 
     @GetMapping("map_view")
-    @ApiOperation("Lists all options with map view")
+    @Operation(summary = "Lists all options with map view")
     public Map<String, Object> listAllWithMapView() {
         return optionService.listOptions();
     }
 
     @PostMapping("map_view/keys")
-    @ApiOperation("Lists options with map view by keys")
+    @Operation(summary = "Lists options with map view by keys")
     public Map<String, Object> listAllWithMapView(@RequestBody List<String> keys) {
         return optionService.listOptions(keys);
     }
 
     @GetMapping("list_view")
-    @ApiOperation("Lists all options with list view")
+    @Operation(summary = "Lists all options with list view")
     public Page<OptionSimpleDTO> listAllWithListView(
         @PageableDefault(sort = "updateTime", direction = DESC) Pageable pageable,
         OptionQuery optionQuery) {
@@ -76,21 +76,21 @@ public class OptionController {
     }
 
     @GetMapping("{id:\\d+}")
-    @ApiOperation("Gets option detail by id")
+    @Operation(summary = "Gets option detail by id")
     public OptionSimpleDTO getBy(@PathVariable("id") Integer id) {
         Option option = optionService.getById(id);
         return optionService.convertToDto(option);
     }
 
     @PostMapping
-    @ApiOperation("Creates option")
+    @Operation(summary = "Creates option")
     @DisableOnCondition
     public void createBy(@RequestBody @Valid OptionParam optionParam) {
         optionService.save(optionParam);
     }
 
     @PutMapping("{optionId:\\d+}")
-    @ApiOperation("Updates option")
+    @Operation(summary = "Updates option")
     @DisableOnCondition
     public void updateBy(@PathVariable("optionId") Integer optionId,
         @RequestBody @Valid OptionParam optionParam) {
@@ -98,14 +98,14 @@ public class OptionController {
     }
 
     @DeleteMapping("{optionId:\\d+}")
-    @ApiOperation("Deletes option")
+    @Operation(summary = "Deletes option")
     @DisableOnCondition
     public void deletePermanently(@PathVariable("optionId") Integer optionId) {
         optionService.removePermanently(optionId);
     }
 
     @PostMapping("map_view/saving")
-    @ApiOperation("Saves options by option map")
+    @Operation(summary = "Saves options by option map")
     @DisableOnCondition
     public void saveOptionsWithMapView(@RequestBody Map<String, Object> optionMap) {
         optionService.save(optionMap);

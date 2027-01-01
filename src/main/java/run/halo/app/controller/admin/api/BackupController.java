@@ -5,19 +5,21 @@ import static run.halo.app.service.BackupService.BackupType.MARKDOWN;
 import static run.halo.app.service.BackupService.BackupType.WHOLE_SITE;
 
 import com.google.common.collect.Lists;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import javax.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +41,7 @@ import run.halo.app.model.dto.BackupDTO;
 import run.halo.app.model.dto.post.BasePostDetailDTO;
 import run.halo.app.model.params.PostMarkdownParam;
 import run.halo.app.service.BackupService;
+import run.halo.app.utils.FileUtils;
 
 /**
  * Backup controller
@@ -62,10 +65,25 @@ public class BackupController {
         this.haloProperties = haloProperties;
     }
 
+    private Path resolveBackupPath(String basePath, String filename) {
+        Path root = Paths.get(basePath);
+        Path target = root.resolve(filename).normalize();
+        FileUtils.checkDirectoryTraversal(root, target);
+        return target;
+    }
+
+    private String buildAttachmentContentDisposition(String filename) {
+        String safeName = StringUtils.defaultIfBlank(filename, "download");
+        return ContentDisposition.attachment()
+            .filename(safeName, StandardCharsets.UTF_8)
+            .build()
+            .toString();
+    }
+
     @GetMapping("work-dir/fetch")
     public BackupDTO getWorkDirBackup(@RequestParam("filename") String filename) {
         return backupService
-            .getBackup(Paths.get(haloProperties.getBackupDir(), filename), WHOLE_SITE)
+            .getBackup(resolveBackupPath(haloProperties.getBackupDir(), filename), WHOLE_SITE)
             .orElseThrow(() ->
                 new NotFoundException("备份文件 " + filename + " 不存在或已删除！").setErrorData(filename));
     }
@@ -73,7 +91,7 @@ public class BackupController {
     @GetMapping("data/fetch")
     public BackupDTO getDataBackup(@RequestParam("filename") String filename) {
         return backupService
-            .getBackup(Paths.get(haloProperties.getDataExportDir(), filename), JSON_DATA)
+            .getBackup(resolveBackupPath(haloProperties.getDataExportDir(), filename), JSON_DATA)
             .orElseThrow(() ->
                 new NotFoundException("备份文件 " + filename + " 不存在或已删除！").setErrorData(filename));
     }
@@ -81,20 +99,20 @@ public class BackupController {
     @GetMapping("markdown/fetch")
     public BackupDTO getMarkdownBackup(@RequestParam("filename") String filename) {
         return backupService
-            .getBackup(Paths.get(haloProperties.getBackupMarkdownDir(), filename), MARKDOWN)
+            .getBackup(resolveBackupPath(haloProperties.getBackupMarkdownDir(), filename), MARKDOWN)
             .orElseThrow(() ->
                 new NotFoundException("备份文件 " + filename + " 不存在或已删除！").setErrorData(filename));
     }
 
     @PostMapping("work-dir")
-    @ApiOperation("Backups work directory")
+    @Operation(summary = "Backups work directory")
     @DisableOnCondition
     public BackupDTO backupHalo(@RequestBody List<String> options) {
         return backupService.backupWorkDirectory(options);
     }
 
     @GetMapping("work-dir/options")
-    @ApiOperation("Gets items that can be backed up")
+    @Operation(summary = "Gets items that can be backed up")
     public List<String> listBackupItems() throws IOException {
         return Files.list(Paths.get(haloProperties.getWorkDir()))
             .map(Path::getFileName)
@@ -105,13 +123,13 @@ public class BackupController {
     }
 
     @GetMapping("work-dir")
-    @ApiOperation("Gets all work directory backups")
+    @Operation(summary = "Gets all work directory backups")
     public List<BackupDTO> listBackups() {
         return backupService.listWorkDirBackups();
     }
 
     @GetMapping("work-dir/{filename:.+}")
-    @ApiOperation("Downloads a work directory backup file")
+    @Operation(summary = "Downloads a work directory backup file")
     @DisableOnCondition
     public ResponseEntity<Resource> downloadBackup(@PathVariable("filename") String filename,
         HttpServletRequest request) {
@@ -134,19 +152,19 @@ public class BackupController {
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(contentType))
             .header(HttpHeaders.CONTENT_DISPOSITION,
-                "attachment; filename=\"" + backupResource.getFilename() + "\"")
+                buildAttachmentContentDisposition(backupResource.getFilename()))
             .body(backupResource);
     }
 
     @DeleteMapping("work-dir")
-    @ApiOperation("Deletes a work directory backup")
+    @Operation(summary = "Deletes a work directory backup")
     @DisableOnCondition
     public void deleteBackup(@RequestParam("filename") String filename) {
         backupService.deleteWorkDirBackup(filename);
     }
 
     @PostMapping(value = "markdown/import")
-    @ApiOperation("Imports markdown")
+    @Operation(summary = "Imports markdown")
     public BasePostDetailDTO backupMarkdowns(@RequestPart("file") MultipartFile file)
         throws IOException {
         List<String> supportType = Lists.newArrayList("md", "markdown", "mdown");
@@ -164,27 +182,27 @@ public class BackupController {
     }
 
     @PostMapping("data")
-    @ApiOperation("Exports all data")
+    @Operation(summary = "Exports all data")
     @DisableOnCondition
     public BackupDTO exportData() {
         return backupService.exportData();
     }
 
     @GetMapping("data")
-    @ApiOperation("Lists all exported data")
+    @Operation(summary = "Lists all exported data")
     public List<BackupDTO> listExportedData() {
         return backupService.listExportedData();
     }
 
     @DeleteMapping("data")
-    @ApiOperation("Deletes a exported data")
+    @Operation(summary = "Deletes a exported data")
     @DisableOnCondition
     public void deleteExportedData(@RequestParam("filename") String filename) {
         backupService.deleteExportedData(filename);
     }
 
     @GetMapping("data/{fileName:.+}")
-    @ApiOperation("Downloads a exported data")
+    @Operation(summary = "Downloads a exported data")
     @DisableOnCondition
     public ResponseEntity<Resource> downloadExportedData(@PathVariable("fileName") String fileName,
         HttpServletRequest request) {
@@ -206,12 +224,12 @@ public class BackupController {
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(contentType))
             .header(HttpHeaders.CONTENT_DISPOSITION,
-                "attachment; filename=\"" + exportDataResource.getFilename() + "\"")
+                buildAttachmentContentDisposition(exportDataResource.getFilename()))
             .body(exportDataResource);
     }
 
     @PostMapping("markdown/export")
-    @ApiOperation("Exports markdowns")
+    @Operation(summary = "Exports markdowns")
     @DisableOnCondition
     public BackupDTO exportMarkdowns(@RequestBody PostMarkdownParam postMarkdownParam)
         throws IOException {
@@ -219,20 +237,20 @@ public class BackupController {
     }
 
     @GetMapping("markdown/export")
-    @ApiOperation("Gets all markdown backups")
+    @Operation(summary = "Gets all markdown backups")
     public List<BackupDTO> listMarkdowns() {
         return backupService.listMarkdowns();
     }
 
     @DeleteMapping("markdown/export")
-    @ApiOperation("Deletes a markdown backup")
+    @Operation(summary = "Deletes a markdown backup")
     @DisableOnCondition
     public void deleteMarkdown(@RequestParam("filename") String filename) {
         backupService.deleteMarkdown(filename);
     }
 
     @GetMapping("markdown/export/{fileName:.+}")
-    @ApiOperation("Downloads a work markdown backup file")
+    @Operation(summary = "Downloads a work markdown backup file")
     @DisableOnCondition
     public ResponseEntity<Resource> downloadMarkdown(@PathVariable("fileName") String fileName,
         HttpServletRequest request) {
@@ -255,7 +273,7 @@ public class BackupController {
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(contentType))
             .header(HttpHeaders.CONTENT_DISPOSITION,
-                "attachment; filename=\"" + backupResource.getFilename() + "\"")
+                buildAttachmentContentDisposition(backupResource.getFilename()))
             .body(backupResource);
     }
 

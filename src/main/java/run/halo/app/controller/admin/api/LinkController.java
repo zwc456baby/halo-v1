@@ -3,11 +3,11 @@ package run.halo.app.controller.admin.api;
 import static org.springframework.data.domain.Sort.Direction.ASC;
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import javax.validation.Valid;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.SortDefault;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -41,26 +41,26 @@ public class LinkController {
     }
 
     @GetMapping
-    @ApiOperation("Lists links")
+    @Operation(summary = "Lists links")
     public List<LinkDTO> listLinks(@SortDefault(sort = "team", direction = DESC) Sort sort) {
         return linkService.listDtos(sort.and(Sort.by(ASC, "priority")));
     }
 
     @GetMapping("{id:\\d+}")
-    @ApiOperation("Gets link detail by id")
+    @Operation(summary = "Gets link detail by id")
     public LinkDTO getBy(@PathVariable("id") Integer id) {
         return new LinkDTO().convertFrom(linkService.getById(id));
     }
 
     @PostMapping
-    @ApiOperation("Creates a link")
+    @Operation(summary = "Creates a link")
     public LinkDTO createBy(@RequestBody @Valid LinkParam linkParam) {
         Link link = linkService.createBy(linkParam);
         return new LinkDTO().convertFrom(link);
     }
 
     @PutMapping("{id:\\d+}")
-    @ApiOperation("Updates a link")
+    @Operation(summary = "Updates a link")
     public LinkDTO updateBy(@PathVariable("id") Integer id,
         @RequestBody @Valid LinkParam linkParam) {
         Link link = linkService.updateBy(id, linkParam);
@@ -68,13 +68,13 @@ public class LinkController {
     }
 
     @DeleteMapping("{id:\\d+}")
-    @ApiOperation("Delete link by id")
+    @Operation(summary = "Delete link by id")
     public void deletePermanently(@PathVariable("id") Integer id) {
         linkService.removeById(id);
     }
 
     @GetMapping("teams")
-    @ApiOperation("Lists all link teams")
+    @Operation(summary = "Lists all link teams")
     public List<String> teams() {
         return linkService.listAllTeams();
     }
@@ -89,7 +89,7 @@ public class LinkController {
      * @return the links after updated.
      */
     @PutMapping("/batch")
-    @ApiOperation("Updates links in batch")
+    @Operation(summary = "Updates links in batch")
     public List<LinkDTO> updateBatchBy(@RequestBody List<@Valid LinkParam> linkParams) {
         List<Link> links = linkParams
             .stream()

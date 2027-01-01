@@ -4,6 +4,7 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
+import org.springframework.web.util.HtmlUtils;
 import run.halo.app.cache.AbstractStringCacheStore;
 import run.halo.app.exception.ForbiddenException;
 import run.halo.app.model.entity.Sheet;
@@ -11,6 +12,7 @@ import run.halo.app.model.entity.SheetMeta;
 import run.halo.app.model.enums.PostStatus;
 import run.halo.app.model.support.HaloConst;
 import run.halo.app.model.vo.SheetDetailVO;
+import run.halo.app.security.util.PreviewTokenUtils;
 import run.halo.app.service.OptionService;
 import run.halo.app.service.SheetMetaService;
 import run.halo.app.service.SheetService;
@@ -67,11 +69,8 @@ public class SheetModel {
             sheetDetailVo = sheetRenderAssembler.convertToDetailVo(sheet);
         } else {
             // verify token
-            String cachedToken = cacheStore.getAny(token, String.class)
-                .orElseThrow(() -> new ForbiddenException("您没有该页面的访问权限"));
-            if (!cachedToken.equals(token)) {
-                throw new ForbiddenException("您没有该页面的访问权限");
-            }
+            PreviewTokenUtils.validate(cacheStore, PreviewTokenUtils.TYPE_SHEET, sheet.getId(),
+                token);
             sheetDetailVo = sheetRenderAssembler.convertToPreviewDetailVo(sheet);
         }
 
@@ -81,17 +80,19 @@ public class SheetModel {
 
         // Generate meta keywords.
         if (StringUtils.isNotEmpty(sheet.getMetaKeywords())) {
-            model.addAttribute("meta_keywords", sheet.getMetaKeywords());
+            model.addAttribute("meta_keywords", HtmlUtils.htmlEscape(sheet.getMetaKeywords()));
         } else {
             model.addAttribute("meta_keywords", optionService.getSeoKeywords());
         }
 
         // Generate meta description.
         if (StringUtils.isNotEmpty(sheet.getMetaDescription())) {
-            model.addAttribute("meta_description", sheet.getMetaDescription());
+            model.addAttribute("meta_description",
+                HtmlUtils.htmlEscape(sheet.getMetaDescription()));
         } else {
             model.addAttribute("meta_description",
-                sheetService.generateDescription(sheet.getContent().getContent()));
+                HtmlUtils.htmlEscape(sheetService.generateDescription(
+                    sheet.getContent().getContent())));
         }
 
         // sheet and post all can use

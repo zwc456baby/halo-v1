@@ -411,7 +411,8 @@ public interface OptionProvideService {
      * @return keywords
      */
     default String getSeoKeywords() {
-        return getByProperty(SeoProperties.KEYWORDS).orElse("").toString();
+        return org.springframework.web.util.HtmlUtils.htmlEscape(
+            getByProperty(SeoProperties.KEYWORDS).orElse("").toString());
     }
 
     /**
@@ -420,7 +421,8 @@ public interface OptionProvideService {
      * @return description
      */
     default String getSeoDescription() {
-        return getByProperty(SeoProperties.DESCRIPTION).orElse("").toString();
+        return org.springframework.web.util.HtmlUtils.htmlEscape(
+            getByProperty(SeoProperties.DESCRIPTION).orElse("").toString());
     }
 
     /**

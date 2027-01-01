@@ -2,6 +2,10 @@ package run.halo.app.service.impl;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import jakarta.validation.constraints.NotNull;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -12,10 +16,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import javax.persistence.criteria.Predicate;
-import javax.persistence.criteria.Root;
-import javax.persistence.criteria.Subquery;
-import javax.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.ApplicationContext;
@@ -317,7 +317,9 @@ public class PostServiceImpl extends BasePostServiceImpl<Post> implements PostSe
         List<Post> posts = postRepository
             .findAllByStatus(PostStatus.PUBLISHED, Sort.by(DESC, "createTime"));
 
-        return postAssembler.convertToYearArchives(posts);
+        List<ArchiveYearVO> archives = postAssembler.convertToYearArchives(posts);
+        clearSensitiveFields(archives);
+        return archives;
     }
 
     @Override
@@ -326,7 +328,9 @@ public class PostServiceImpl extends BasePostServiceImpl<Post> implements PostSe
         List<Post> posts = postRepository
             .findAllByStatus(PostStatus.PUBLISHED, Sort.by(DESC, "createTime"));
 
-        return postAssembler.convertToMonthArchives(posts);
+        List<ArchiveMonthVO> archives = postAssembler.convertToMonthArchives(posts);
+        clearSensitiveFields(archives);
+        return archives;
     }
 
     @Override
@@ -578,15 +582,15 @@ public class PostServiceImpl extends BasePostServiceImpl<Post> implements PostSe
                     .format("%%%s%%", StringUtils.strip(postQuery.getKeyword()));
 
                 // Build like predicate
-                Subquery<Post> postSubquery = query.subquery(Post.class);
+                Subquery<Integer> postSubquery = query.subquery(Integer.class);
                 Root<Content> contentRoot = postSubquery.from(Content.class);
                 postSubquery.select(contentRoot.get("id"))
                     .where(criteriaBuilder.like(contentRoot.get("originalContent"), likeCondition));
 
                 Predicate titleLike = criteriaBuilder.like(root.get("title"), likeCondition);
 
-                predicates.add(
-                    criteriaBuilder.or(titleLike, criteriaBuilder.in(root).value(postSubquery)));
+                predicates.add(criteriaBuilder.or(titleLike,
+                    criteriaBuilder.in(root.get("id")).value(postSubquery)));
             }
 
             return query.where(predicates.toArray(new Predicate[0])).getRestriction();
@@ -722,5 +726,21 @@ public class PostServiceImpl extends BasePostServiceImpl<Post> implements PostSe
 
         frontMatter.append("---\n");
         return frontMatter;
+    }
+
+    private void clearSensitiveFields(List<? extends ArchiveYearVO> archives) {
+        if (archives == null) {
+            return;
+        }
+        archives.forEach(archive -> {
+            if (archive.getPosts() != null) {
+                archive.getPosts().forEach(post -> {
+                    post.setPassword(null);
+                    if (post.getCategories() != null) {
+                        post.getCategories().forEach(category -> category.setPassword(null));
+                    }
+                });
+            }
+        });
     }
 }

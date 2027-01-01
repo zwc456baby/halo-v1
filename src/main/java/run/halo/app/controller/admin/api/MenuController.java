@@ -3,11 +3,11 @@ package run.halo.app.controller.admin.api;
 import static org.springframework.data.domain.Sort.Direction.ASC;
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import javax.validation.Valid;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.SortDefault;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,19 +44,19 @@ public class MenuController {
     }
 
     @GetMapping
-    @ApiOperation("Lists all menus")
+    @Operation(summary = "Lists all menus")
     public List<MenuDTO> listAll(@SortDefault(sort = "team", direction = DESC) Sort sort) {
         return menuService.listDtos(sort.and(Sort.by(ASC, "priority")));
     }
 
     @GetMapping("tree_view")
-    @ApiOperation("Lists menus as tree")
+    @Operation(summary = "Lists menus as tree")
     public List<MenuVO> listAsTree(@SortDefault(sort = "team", direction = DESC) Sort sort) {
         return menuService.listAsTree(sort.and(Sort.by(ASC, "priority")));
     }
 
     @GetMapping("team/tree_view")
-    @ApiOperation("Lists menus as tree by team")
+    @Operation(summary = "Lists menus as tree by team")
     public List<MenuVO> listDefaultsAsTreeByTeam(
         @SortDefault(sort = "priority", direction = ASC) Sort sort,
         @RequestParam(name = "team") String team) {
@@ -64,13 +64,13 @@ public class MenuController {
     }
 
     @GetMapping("{menuId:\\d+}")
-    @ApiOperation("Gets menu detail by id")
+    @Operation(summary = "Gets menu detail by id")
     public MenuDTO getBy(@PathVariable("menuId") Integer menuId) {
         return new MenuDTO().convertFrom(menuService.getById(menuId));
     }
 
     @PostMapping
-    @ApiOperation("Creates a menu")
+    @Operation(summary = "Creates a menu")
     public MenuDTO createBy(@RequestBody @Valid MenuParam menuParam) {
         return new MenuDTO().convertFrom(menuService.createBy(menuParam));
     }
@@ -87,7 +87,7 @@ public class MenuController {
     }
 
     @PutMapping("{menuId:\\d+}")
-    @ApiOperation("Updates a menu")
+    @Operation(summary = "Updates a menu")
     public MenuDTO updateBy(@PathVariable("menuId") Integer menuId,
         @RequestBody @Valid MenuParam menuParam) {
         // Get the menu
@@ -113,7 +113,7 @@ public class MenuController {
     }
 
     @DeleteMapping("{menuId:\\d+}")
-    @ApiOperation("Deletes a menu")
+    @Operation(summary = "Deletes a menu")
     public MenuDTO deleteBy(@PathVariable("menuId") Integer menuId) {
         List<Menu> menus = menuService.listByParentId(menuId);
         if (null != menus && menus.size() > 0) {
@@ -135,7 +135,7 @@ public class MenuController {
     }
 
     @GetMapping("teams")
-    @ApiOperation("Lists all menu teams")
+    @Operation(summary = "Lists all menu teams")
     public List<String> teams() {
         return menuService.listAllTeams();
     }

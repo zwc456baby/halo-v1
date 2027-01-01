@@ -1,8 +1,8 @@
 package run.halo.app.core;
 
+import jakarta.mail.MessagingException;
+import jakarta.validation.ConstraintViolationException;
 import java.util.Map;
-import javax.mail.MessagingException;
-import javax.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -149,7 +149,7 @@ public class ControllerExceptionHandler {
     public BaseResponse<?> handleMessagingException(MessagingException e) {
         BaseResponse<?> baseResponse = handleBaseException(e);
         String message;
-        if (e instanceof com.sun.mail.util.MailConnectException) {
+        if (e instanceof org.eclipse.angus.mail.util.MailConnectException) {
             if (e.getCause() instanceof java.net.UnknownHostException) {
                 message = "SMTP 服务器解析错误，请检查 SMTP 服务器地址";
             } else if (e.getCause() instanceof java.net.ConnectException) {
@@ -159,9 +159,9 @@ public class ControllerExceptionHandler {
             } else {
                 message = "无法连接至邮件服务器，请检查地址和端口号";
             }
-        } else if (e instanceof javax.mail.NoSuchProviderException) {
+        } else if (e instanceof jakarta.mail.NoSuchProviderException) {
             message = "发送协议配置错误，请检查发送协议";
-        } else if (e instanceof javax.mail.AuthenticationFailedException) {
+        } else if (e instanceof jakarta.mail.AuthenticationFailedException) {
             message = "邮箱账号密码验证失败，请检查密码是否应为授权码";
         } else {
             message = "出现未知错误，请检查系统日志";

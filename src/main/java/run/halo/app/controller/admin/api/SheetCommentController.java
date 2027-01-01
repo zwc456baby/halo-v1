@@ -2,9 +2,9 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.util.List;
-import javax.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -59,7 +59,7 @@ public class SheetCommentController {
     }
 
     @GetMapping
-    @ApiOperation("Lists sheet comments")
+    @Operation(summary = "Lists sheet comments")
     public Page<SheetCommentWithSheetVO> pageBy(
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable,
         CommentQuery commentQuery) {
@@ -68,7 +68,7 @@ public class SheetCommentController {
     }
 
     @GetMapping("latest")
-    @ApiOperation("Lists latest sheet comments")
+    @Operation(summary = "Lists latest sheet comments")
     public List<SheetCommentWithSheetVO> listLatest(
         @RequestParam(name = "top", defaultValue = "10") int top,
         @RequestParam(name = "status", required = false) CommentStatus status) {
@@ -77,7 +77,7 @@ public class SheetCommentController {
     }
 
     @GetMapping("{sheetId:\\d+}/tree_view")
-    @ApiOperation("Lists sheet comments with tree view")
+    @Operation(summary = "Lists sheet comments with tree view")
     public Page<BaseCommentVO> listCommentTree(@PathVariable("sheetId") Integer sheetId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
@@ -86,7 +86,7 @@ public class SheetCommentController {
     }
 
     @GetMapping("{sheetId:\\d+}/list_view")
-    @ApiOperation("Lists sheet comment with list view")
+    @Operation(summary = "Lists sheet comment with list view")
     public Page<BaseCommentWithParentVO> listComments(@PathVariable("sheetId") Integer sheetId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
@@ -95,14 +95,14 @@ public class SheetCommentController {
     }
 
     @PostMapping
-    @ApiOperation("Creates a sheet comment (new or reply)")
+    @Operation(summary = "Creates a sheet comment (new or reply)")
     public BaseCommentDTO createBy(@RequestBody SheetCommentParam commentParam) {
         SheetComment createdComment = sheetCommentService.createBy(commentParam);
         return sheetCommentAssembler.convertTo(createdComment);
     }
 
     @PutMapping("{commentId:\\d+}/status/{status}")
-    @ApiOperation("Updates sheet comment status")
+    @Operation(summary = "Updates sheet comment status")
     public BaseCommentDTO updateStatusBy(@PathVariable("commentId") Long commentId,
         @PathVariable("status") CommentStatus status) {
         // Update comment status
@@ -111,7 +111,7 @@ public class SheetCommentController {
     }
 
     @PutMapping("status/{status}")
-    @ApiOperation("Updates sheet comment status in batch")
+    @Operation(summary = "Updates sheet comment status in batch")
     public List<BaseCommentDTO> updateStatusInBatch(
         @PathVariable(name = "status") CommentStatus status,
         @RequestBody List<Long> ids) {
@@ -121,27 +121,27 @@ public class SheetCommentController {
 
 
     @DeleteMapping("{commentId:\\d+}")
-    @ApiOperation("Deletes sheet comment permanently and recursively")
+    @Operation(summary = "Deletes sheet comment permanently and recursively")
     public BaseCommentDTO deletePermanently(@PathVariable("commentId") Long commentId) {
         SheetComment deletedSheetComment = sheetCommentService.removeById(commentId);
         return sheetCommentAssembler.convertTo(deletedSheetComment);
     }
 
     @DeleteMapping
-    @ApiOperation("Deletes sheet comments permanently in batch by id array")
+    @Operation(summary = "Deletes sheet comments permanently in batch by id array")
     public List<SheetComment> deletePermanentlyInBatch(@RequestBody List<Long> ids) {
         return sheetCommentService.removeByIds(ids);
     }
 
     @GetMapping("{commentId:\\d+}")
-    @ApiOperation("Gets a sheet comment by comment id")
+    @Operation(summary = "Gets a sheet comment by comment id")
     public SheetCommentWithSheetVO getBy(@PathVariable("commentId") Long commentId) {
         SheetComment comment = sheetCommentService.getById(commentId);
         return sheetCommentAssembler.convertToWithSheetVo(comment);
     }
 
     @PutMapping("{commentId:\\d+}")
-    @ApiOperation("Updates a sheet comment")
+    @Operation(summary = "Updates a sheet comment")
     public BaseCommentDTO updateBy(@Valid @RequestBody SheetCommentParam commentParam,
         @PathVariable("commentId") Long commentId) {
         SheetComment commentToUpdate = sheetCommentService.getById(commentId);

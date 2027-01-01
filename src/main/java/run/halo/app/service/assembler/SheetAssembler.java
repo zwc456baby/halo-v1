@@ -24,6 +24,7 @@ import run.halo.app.service.ContentService;
 import run.halo.app.service.OptionService;
 import run.halo.app.service.SheetCommentService;
 import run.halo.app.service.SheetMetaService;
+import run.halo.app.utils.HtmlSanitizer;
 import run.halo.app.utils.ServiceUtils;
 
 /**
@@ -143,7 +144,7 @@ public class SheetAssembler extends BasePostAssembler<Sheet> {
         sheetDetailVO.setFullPath(buildFullPath(sheet));
 
         PatchedContent sheetContent = sheet.getContent();
-        sheetDetailVO.setContent(sheetContent.getContent());
+        sheetDetailVO.setContent(HtmlSanitizer.sanitize(sheetContent.getContent()));
         sheetDetailVO.setOriginalContent(sheetContent.getOriginalContent());
 
         // Sheet currently drafting in process

@@ -1,8 +1,9 @@
 package run.halo.app.controller.error;
 
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
-import javax.servlet.RequestDispatcher;
-import javax.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.boot.autoconfigure.web.servlet.error.BasicErrorController;
@@ -10,7 +11,6 @@ import org.springframework.boot.autoconfigure.web.servlet.error.ErrorViewResolve
 import org.springframework.boot.web.servlet.error.ErrorAttributes;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.web.util.NestedServletException;
 import run.halo.app.exception.AbstractHaloException;
 
 /**
@@ -33,14 +33,15 @@ public class DefaultErrorController extends BasicErrorController {
     protected HttpStatus getStatus(HttpServletRequest request) {
         var status = super.getStatus(request);
         // deduce status
-        var exception = request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
-        if (exception instanceof NestedServletException) {
-            var nse = (NestedServletException) exception;
-            if (nse.getCause() instanceof AbstractHaloException) {
-                status = resolveHaloException((AbstractHaloException) nse.getCause(), request);
-            }
-        } else if (exception instanceof AbstractHaloException) {
-            status = resolveHaloException((AbstractHaloException) exception, request);
+        Object exception = request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
+        Throwable cause = exception instanceof Throwable ? (Throwable) exception : null;
+        // Spring 6 wraps controller exceptions in a plain ServletException, while older
+        // versions used NestedServletException. Unwrap both to keep the original status.
+        while (cause instanceof ServletException && cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof AbstractHaloException) {
+            status = resolveHaloException((AbstractHaloException) cause, request);
         }
         return status;
     }

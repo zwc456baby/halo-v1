@@ -39,6 +39,7 @@ import run.halo.app.service.PostMetaService;
 import run.halo.app.service.PostTagService;
 import run.halo.app.service.TagService;
 import run.halo.app.utils.DateUtils;
+import run.halo.app.utils.HtmlSanitizer;
 import run.halo.app.utils.ServiceUtils;
 
 /**
@@ -302,7 +303,7 @@ public class PostAssembler extends BasePostAssembler<Post> {
         postDetailVO.setFullPath(buildFullPath(post));
 
         PatchedContent postContent = post.getContent();
-        postDetailVO.setContent(postContent.getContent());
+        postDetailVO.setContent(HtmlSanitizer.sanitize(postContent.getContent()));
         postDetailVO.setOriginalContent(postContent.getOriginalContent());
 
         // Post currently drafting in process

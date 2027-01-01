@@ -115,7 +115,7 @@ public class MarkdownUtils {
 
         Node document = PARSER.parse(markdown);
 
-        return RENDERER.render(document);
+        return HtmlSanitizer.sanitize(RENDERER.render(document));
     }
 
     /**

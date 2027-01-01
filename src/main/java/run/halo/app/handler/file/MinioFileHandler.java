@@ -78,7 +78,7 @@ public class MinioFileHandler implements FileHandler {
             PutObjectArgs putObjectArgs = PutObjectArgs.builder()
                 .contentType(file.getContentType())
                 .bucket(bucketName)
-                .stream(file.getInputStream(), file.getSize(), -1)
+                .stream(file.getInputStream(), file.getSize(), -1L)
                 .object(pathDescriptor.getRelativePath())
                 .build();
             minioClient.ignoreCertCheck();

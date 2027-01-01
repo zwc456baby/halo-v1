@@ -5,7 +5,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
     <meta name="robots" content="noindex,nofllow"/>
-    <title>私密文章访问 - ${blog_title!}</title>
+    <title>私密文章页面 - ${(blog_title!'')?html}</title>
     <style>
         body {
             background-color: #080821;
@@ -152,7 +152,7 @@
 </head>
 <body>
 <div class="container">
-    <form method="post" action="${blog_url!}/content/${type!}/${slug!}/authentication">
+    <form method="post" action="${(blog_url!'')?html}/content/${(type!'')?html}/${(slug!'')?html}/authentication">
         <div class="password-input">
             <input type="password" name="password" placeholder="请输入访问密码">
             <span class="bottom"></span>
@@ -160,7 +160,7 @@
             <span class="top"></span>
             <span class="left"></span>
         </div>
-        <div style="margin-top: 8px;color: red;">${errorMsg!}</div>
+        <div style="margin-top: 8px;color: red;">${(errorMsg!'')?html}</div>
         <div class="submit-input">
             <button type="submit">验证</button>
         </div>

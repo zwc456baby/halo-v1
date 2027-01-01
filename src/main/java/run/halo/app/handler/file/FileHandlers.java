@@ -6,6 +6,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.lang.NonNull;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
@@ -20,6 +22,7 @@ import run.halo.app.handler.prehandler.FilePreHandlers;
 import run.halo.app.model.entity.Attachment;
 import run.halo.app.model.enums.AttachmentType;
 import run.halo.app.model.support.UploadResult;
+import run.halo.app.utils.FileUploadSecurityUtils;
 
 /**
  * File handler manager.
@@ -58,13 +61,19 @@ public class FileHandlers {
     @NonNull
     public UploadResult upload(@NonNull MultipartFile file,
                                @NonNull AttachmentType attachmentType) {
+        final String originalFilename = file.getOriginalFilename();
+        final byte[] originalBytes;
         try {
-            byte[] bytes = filePreHandlers.process(file.getBytes());
-            file = new ByteMultipartFile(bytes, file.getOriginalFilename(), file.getName(),
-                file.getContentType());
+            originalBytes = file.getBytes();
         } catch (IOException e) {
             throw new BadRequestException("Get file bytes for preprocess failed", e);
         }
+        FileUploadSecurityUtils.validate(originalFilename, originalBytes);
+        byte[] bytes = filePreHandlers.process(originalBytes);
+        MediaType mediaType = MediaTypeFactory.getMediaType(originalFilename)
+            .orElse(MediaType.APPLICATION_OCTET_STREAM);
+        file = new ByteMultipartFile(bytes, originalFilename, file.getName(),
+            mediaType.toString());
         return getSupportedType(attachmentType).upload(file);
     }
 

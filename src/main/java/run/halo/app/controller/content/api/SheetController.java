@@ -2,7 +2,7 @@ package run.halo.app.controller.content.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.HtmlUtils;
 import run.halo.app.cache.lock.CacheLock;
+import run.halo.app.exception.NotFoundException;
 import run.halo.app.model.dto.BaseCommentDTO;
 import run.halo.app.model.entity.Sheet;
 import run.halo.app.model.entity.SheetComment;
@@ -72,7 +73,7 @@ public class SheetController {
     }
 
     @GetMapping
-    @ApiOperation("Lists sheets")
+    @Operation(summary = "Lists sheets")
     public Page<SheetListVO> pageBy(
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable) {
         Page<Sheet> sheetPage = sheetService.pageBy(PostStatus.PUBLISHED, pageable);
@@ -80,13 +81,13 @@ public class SheetController {
     }
 
     @GetMapping("{sheetId:\\d+}")
-    @ApiOperation("Gets a sheet")
+    @Operation(summary = "Gets a sheet")
     public SheetDetailVO getBy(@PathVariable("sheetId") Integer sheetId,
         @RequestParam(value = "formatDisabled", required = false, defaultValue = "true")
             Boolean formatDisabled,
         @RequestParam(value = "sourceDisabled", required = false, defaultValue = "false")
             Boolean sourceDisabled) {
-        Sheet sheet = sheetService.getById(sheetId);
+        Sheet sheet = getPublishedSheet(sheetId);
 
         SheetDetailVO sheetDetailVO = sheetRenderAssembler.convertToDetailVo(sheet);
 
@@ -106,13 +107,13 @@ public class SheetController {
     }
 
     @GetMapping("/slug")
-    @ApiOperation("Gets a sheet by slug")
+    @Operation(summary = "Gets a sheet by slug")
     public SheetDetailVO getBy(@RequestParam("slug") String slug,
         @RequestParam(value = "formatDisabled", required = false, defaultValue = "true")
             Boolean formatDisabled,
         @RequestParam(value = "sourceDisabled", required = false, defaultValue = "false")
             Boolean sourceDisabled) {
-        Sheet sheet = sheetService.getBySlug(slug);
+        Sheet sheet = sheetService.getBy(PostStatus.PUBLISHED, slug);
         SheetDetailVO sheetDetailVO = sheetRenderAssembler.convertToDetailVo(sheet);
 
         if (formatDisabled) {
@@ -134,6 +135,7 @@ public class SheetController {
     public Page<CommentWithHasChildrenVO> listTopComments(@PathVariable("sheetId") Integer sheetId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
+        getPublishedSheet(sheetId);
         Page<CommentWithHasChildrenVO> comments =
             sheetCommentService.pageTopCommentsBy(sheetId, CommentStatus.PUBLISHED,
                 PageRequest.of(page, optionService.getCommentPageSize(), sort));
@@ -145,6 +147,7 @@ public class SheetController {
     public List<BaseCommentDTO> listChildrenBy(@PathVariable("sheetId") Integer sheetId,
         @PathVariable("commentParentId") Long commentParentId,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
+        getPublishedSheet(sheetId);
         // Find all children comments
         List<SheetComment> sheetComments = sheetCommentService
             .listChildrenBy(sheetId, commentParentId, CommentStatus.PUBLISHED, sort);
@@ -154,10 +157,11 @@ public class SheetController {
 
 
     @GetMapping("{sheetId:\\d+}/comments/tree_view")
-    @ApiOperation("Lists comments with tree view")
+    @Operation(summary = "Lists comments with tree view")
     public Page<BaseCommentVO> listCommentsTree(@PathVariable("sheetId") Integer sheetId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
+        getPublishedSheet(sheetId);
         Page<BaseCommentVO> comments = sheetCommentService
             .pageVosBy(sheetId, PageRequest.of(page, optionService.getCommentPageSize(), sort));
         comments.getContent().forEach(sheetCommentRenderAssembler::clearSensitiveField);
@@ -165,10 +169,11 @@ public class SheetController {
     }
 
     @GetMapping("{sheetId:\\d+}/comments/list_view")
-    @ApiOperation("Lists comment with list view")
+    @Operation(summary = "Lists comment with list view")
     public Page<BaseCommentWithParentVO> listComments(@PathVariable("sheetId") Integer sheetId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
+        getPublishedSheet(sheetId);
         Page<BaseCommentWithParentVO> comments =
             sheetCommentService.pageWithParentVoBy(sheetId,
                 PageRequest.of(page, optionService.getCommentPageSize(), sort));
@@ -177,14 +182,22 @@ public class SheetController {
     }
 
     @PostMapping("comments")
-    @ApiOperation("Comments a post")
+    @Operation(summary = "Comments a post")
     @CacheLock(autoDelete = false, traceRequest = true)
     public BaseCommentDTO comment(@RequestBody SheetCommentParam sheetCommentParam) {
+        getPublishedSheet(sheetCommentParam.getPostId());
 
         // Escape content
         sheetCommentParam.setContent(HtmlUtils
             .htmlEscape(sheetCommentParam.getContent(), StandardCharsets.UTF_8.displayName()));
         return sheetCommentRenderAssembler.convertTo(
             sheetCommentService.createBy(sheetCommentParam));
+    }
+
+    private Sheet getPublishedSheet(Integer sheetId) {
+        if (sheetId == null) {
+            throw new NotFoundException("not found");
+        }
+        return sheetService.getBy(PostStatus.PUBLISHED, sheetId);
     }
 }

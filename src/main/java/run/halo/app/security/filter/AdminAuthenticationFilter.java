@@ -4,12 +4,12 @@ import static run.halo.app.model.support.HaloConst.ADMIN_TOKEN_HEADER_NAME;
 import static run.halo.app.model.support.HaloConst.ADMIN_TOKEN_QUERY_NAME;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
-import javax.servlet.FilterChain;
-import javax.servlet.ServletException;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.annotation.Order;
@@ -108,6 +108,7 @@ public class AdminAuthenticationFilter extends AbstractAuthenticationFilter {
 
         // Get the user
         User user = userService.getById(optionalUserId.get());
+        userService.mustNotExpire(user);
 
         // Build user detail
         UserDetail userDetail = new UserDetail(user);

@@ -1,6 +1,6 @@
 package run.halo.app.controller.content.api;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,13 +25,13 @@ public class StatisticController {
     }
 
     @GetMapping
-    @ApiOperation("Gets blog statistics.")
+    @Operation(summary = "Gets blog statistics.")
     public StatisticDTO statistics() {
         return statisticService.getStatistic();
     }
 
     @GetMapping("user")
-    @ApiOperation("Gets blog statistics with user")
+    @Operation(summary = "Gets blog statistics with user")
     public StatisticWithUserDTO statisticsWithUser() {
         return statisticService.getStatisticWithUser();
     }

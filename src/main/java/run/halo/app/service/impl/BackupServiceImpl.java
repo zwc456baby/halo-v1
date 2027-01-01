@@ -248,6 +248,12 @@ public class BackupServiceImpl implements BackupService {
         if (CollectionUtils.isEmpty(options)) {
             throw new BadRequestException("The options parameter is missing, at least one.");
         }
+        Path workDir = Paths.get(this.haloProperties.getWorkDir()).toAbsolutePath().normalize();
+        List<Path> backupItems = options.stream().map(item -> {
+            Path itemPath = workDir.resolve(item).normalize();
+            checkDirectoryTraversal(workDir, itemPath);
+            return itemPath;
+        }).collect(Collectors.toList());
         // Zip work directory to temporary file
         try {
             // Create zip path for halo zip
@@ -284,16 +290,7 @@ public class BackupServiceImpl implements BackupService {
             // Zip halo
             run.halo.app.utils.FileUtils
                 .zip(Paths.get(this.haloProperties.getWorkDir()), haloZipPath,
-                    path -> {
-                        for (String itemToBackup : options) {
-                            Path backupItemPath =
-                                Paths.get(this.haloProperties.getWorkDir()).resolve(itemToBackup);
-                            if (path.startsWith(backupItemPath)) {
-                                return true;
-                            }
-                        }
-                        return false;
-                    });
+                    path -> backupItems.stream().anyMatch(path::startsWith));
 
             if (dbClosed) {
                 try {

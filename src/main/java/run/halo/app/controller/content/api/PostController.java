@@ -2,7 +2,7 @@ package run.halo.app.controller.content.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
@@ -92,7 +92,7 @@ public class PostController {
      * @return published articles that contains keywords and specific categoryId
      */
     @GetMapping
-    @ApiOperation("Lists posts")
+    @Operation(summary = "Lists posts")
     public Page<PostListVO> pageBy(
         @PageableDefault(sort = {"topPriority", "createTime"}, direction = DESC) Pageable pageable,
         @RequestParam(value = "keyword", required = false) String keyword,
@@ -106,7 +106,7 @@ public class PostController {
     }
 
     @PostMapping(value = "search")
-    @ApiOperation("Lists posts by keyword")
+    @Operation(summary = "Lists posts by keyword")
     public Page<BasePostSimpleDTO> pageBy(@RequestParam(value = "keyword") String keyword,
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable) {
         Page<Post> postPage = postService.pageBy(keyword, pageable);
@@ -114,13 +114,13 @@ public class PostController {
     }
 
     @GetMapping("{postId:\\d+}")
-    @ApiOperation("Gets a post")
+    @Operation(summary = "Gets a post")
     public PostDetailVO getBy(@PathVariable("postId") Integer postId,
         @RequestParam(value = "formatDisabled", required = false, defaultValue = "true")
             Boolean formatDisabled,
         @RequestParam(value = "sourceDisabled", required = false, defaultValue = "false")
             Boolean sourceDisabled) {
-        Post post = postService.getById(postId);
+        Post post = getVisiblePost(postId);
 
         checkAuthenticate(postId);
 
@@ -142,13 +142,16 @@ public class PostController {
     }
 
     @GetMapping("/slug")
-    @ApiOperation("Gets a post")
+    @Operation(summary = "Gets a post")
     public PostDetailVO getBy(@RequestParam("slug") String slug,
         @RequestParam(value = "formatDisabled", required = false, defaultValue = "true")
             Boolean formatDisabled,
         @RequestParam(value = "sourceDisabled", required = false, defaultValue = "false")
             Boolean sourceDisabled) {
         Post post = postService.getBySlug(slug);
+        if (isHiddenStatus(post)) {
+            throw new NotFoundException("查询不到该文章的信息");
+        }
 
         checkAuthenticate(post.getId());
 
@@ -170,7 +173,7 @@ public class PostController {
     }
 
     @GetMapping("{postId:\\d+}/prev")
-    @ApiOperation("Gets previous post by current post id.")
+    @Operation(summary = "Gets previous post by current post id.")
     public PostDetailVO getPrevPostBy(@PathVariable("postId") Integer postId) {
         Post post = postService.getById(postId);
         Post prevPost =
@@ -180,7 +183,7 @@ public class PostController {
     }
 
     @GetMapping("{postId:\\d+}/next")
-    @ApiOperation("Gets next post by current post id.")
+    @Operation(summary = "Gets next post by current post id.")
     public PostDetailVO getNextPostBy(@PathVariable("postId") Integer postId) {
         Post post = postService.getById(postId);
         Post nextPost =
@@ -215,7 +218,7 @@ public class PostController {
     }
 
     @GetMapping("{postId:\\d+}/comments/tree_view")
-    @ApiOperation("Lists comments with tree view")
+    @Operation(summary = "Lists comments with tree view")
     public Page<BaseCommentVO> listCommentsTree(@PathVariable("postId") Integer postId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
@@ -227,7 +230,7 @@ public class PostController {
     }
 
     @GetMapping("{postId:\\d+}/comments/list_view")
-    @ApiOperation("Lists comment with list view")
+    @Operation(summary = "Lists comment with list view")
     public Page<BaseCommentWithParentVO> listComments(@PathVariable("postId") Integer postId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
@@ -240,7 +243,7 @@ public class PostController {
     }
 
     @PostMapping("comments")
-    @ApiOperation("Comments a post")
+    @Operation(summary = "Comments a post")
     @CacheLock(autoDelete = false, traceRequest = true)
     public BaseCommentDTO comment(@RequestBody PostCommentParam postCommentParam) {
         checkAuthenticate(postCommentParam.getPostId());
@@ -253,7 +256,7 @@ public class PostController {
     }
 
     @PostMapping("{postId:\\d+}/likes")
-    @ApiOperation("Likes a post")
+    @Operation(summary = "Likes a post")
     @CacheLock(autoDelete = false, traceRequest = true)
     public void like(@PathVariable("postId") @CacheParam Integer postId) {
         checkAuthenticate(postId);
@@ -261,8 +264,22 @@ public class PostController {
     }
 
     private void checkAuthenticate(Integer postId) {
-        if (!postAuthentication.isAuthenticated(postId)) {
-            throw new ForbiddenException("您没有该分类的访问权限");
+        Post post = getVisiblePost(postId);
+        if (!postAuthentication.isAuthenticated(post.getId())) {
+            throw new ForbiddenException("forbidden");
         }
+    }
+
+    private Post getVisiblePost(Integer postId) {
+        Post post = postService.getById(postId);
+        if (isHiddenStatus(post)) {
+            throw new NotFoundException("not found");
+        }
+        return post;
+    }
+
+    private boolean isHiddenStatus(Post post) {
+        return PostStatus.DRAFT.equals(post.getStatus())
+            || PostStatus.RECYCLE.equals(post.getStatus());
     }
 }

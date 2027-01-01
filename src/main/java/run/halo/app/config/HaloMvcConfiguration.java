@@ -7,29 +7,17 @@ import static run.halo.app.utils.HaloUtils.ensureSuffix;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import freemarker.template.TemplateModel;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import javax.servlet.MultipartConfigElement;
-import javax.servlet.http.HttpServletRequest;
 import kr.pe.kwonnam.freemarker.inheritance.BlockDirective;
 import kr.pe.kwonnam.freemarker.inheritance.PutDirective;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.fileupload.FileUploadBase;
-import org.apache.commons.fileupload.servlet.ServletRequestContext;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.web.servlet.MultipartAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.boot.autoconfigure.web.servlet.WebMvcRegistrations;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jackson.JsonComponentModule;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.FileUrlResource;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.data.web.SortHandlerMethodArgumentResolver;
@@ -38,13 +26,9 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
-import org.springframework.lang.NonNull;
-import org.springframework.util.StringUtils;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
-import org.springframework.web.multipart.MultipartResolver;
-import org.springframework.web.multipart.commons.CommonsMultipartResolver;
+import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
-import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import run.halo.app.config.properties.HaloProperties;
@@ -61,16 +45,16 @@ import run.halo.app.security.resolver.AuthenticationArgumentResolver;
  */
 @Slf4j
 @Configuration
-@EnableConfigurationProperties(MultipartProperties.class)
-@ImportAutoConfiguration(exclude = MultipartAutoConfiguration.class)
 public class HaloMvcConfiguration implements WebMvcConfigurer {
 
     private static final String FILE_PROTOCOL = "file:///";
     private final PageableHandlerMethodArgumentResolver pageableResolver;
     private final SortHandlerMethodArgumentResolver sortResolver;
     private final HaloProperties haloProperties;
-    @Value("${springfox.documentation.swagger-ui.base-url:}")
-    private String swaggerBaseUrl;
+
+    @org.springframework.beans.factory.annotation.Value(
+        "${spring.mvc.pathmatch.use-suffix-pattern:true}")
+    private boolean useSuffixPattern;
 
     public HaloMvcConfiguration(PageableHandlerMethodArgumentResolver pageableResolver,
         SortHandlerMethodArgumentResolver sortResolver,
@@ -88,43 +72,6 @@ public class HaloMvcConfiguration implements WebMvcConfigurer {
         freemarkerLayoutDirectives.put("put", new PutDirective());
 
         return freemarkerLayoutDirectives;
-    }
-
-    /**
-     * Configuring multipartResolver for large file upload..
-     *
-     * @return new multipartResolver
-     */
-    @Bean(name = "multipartResolver")
-    @ConditionalOnProperty(prefix = "spring.servlet.multipart", name = "enabled",
-        havingValue = "true", matchIfMissing = true)
-    MultipartResolver multipartResolver(MultipartProperties multipartProperties)
-        throws IOException {
-        MultipartConfigElement multipartConfigElement = multipartProperties.createMultipartConfig();
-        CommonsMultipartResolver resolver = new CommonsMultipartResolver() {
-            @Override
-            public boolean isMultipart(@NonNull HttpServletRequest request) {
-                final var method = request.getMethod();
-                if (!"POST".equalsIgnoreCase(method) && !"PUT".equalsIgnoreCase(method)) {
-                    return false;
-                }
-                return FileUploadBase.isMultipartContent(new ServletRequestContext(request));
-            }
-        };
-        resolver.setDefaultEncoding("UTF-8");
-        resolver.setMaxUploadSize(multipartConfigElement.getMaxRequestSize());
-        resolver.setMaxUploadSizePerFile(multipartConfigElement.getMaxFileSize());
-        var location = multipartProperties.getLocation();
-        if (StringUtils.hasText(location)) {
-            FileUrlResource resource = new FileUrlResource(location);
-            resolver.setUploadTempDir(resource);
-        }
-
-        //lazy multipart parsing, throwing parse exceptions once the application attempts to
-        // obtain multipart files
-        resolver.setResolveLazily(multipartProperties.isResolveLazily());
-
-        return resolver;
     }
 
     @Bean
@@ -161,10 +108,10 @@ public class HaloMvcConfiguration implements WebMvcConfigurer {
     }
 
     @Override
-    public void addViewControllers(ViewControllerRegistry registry) {
-        // for backward compatibility
-        registry.addViewController("/swagger-ui.html")
-            .setViewName("redirect:" + swaggerBaseUrl + "/swagger-ui/");
+    public void configurePathMatch(PathMatchConfigurer configurer) {
+        // Keep Halo 1.6.1 URL matching behavior (suffix patterns and trailing slashes).
+        configurer.setUseSuffixPatternMatch(useSuffixPattern);
+        configurer.setUseTrailingSlashMatch(true);
     }
 
     /**
@@ -195,13 +142,11 @@ public class HaloMvcConfiguration implements WebMvcConfigurer {
         registry.addResourceHandler(adminPathPattern)
             .addResourceLocations("classpath:/admin/");
 
-        // If doc is enable
-        registry.addResourceHandler("swagger-ui.html")
-            .addResourceLocations("classpath:/META-INF/resources/");
+        // Springdoc serves its own webjar resources under /webjars/**; keep the handler for
+        // backward compatibility of custom docs/static resources.
         registry.addResourceHandler("/webjars/**")
             .addResourceLocations("classpath:/META-INF/resources/webjars/");
     }
-
 
     @Override
     public void addFormatters(FormatterRegistry registry) {

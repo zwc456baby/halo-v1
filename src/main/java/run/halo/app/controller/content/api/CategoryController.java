@@ -3,7 +3,7 @@ package run.halo.app.controller.content.api;
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
 import com.google.common.collect.Sets;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -64,18 +64,19 @@ public class CategoryController {
     }
 
     @GetMapping
-    @ApiOperation("Lists categories")
+    @Operation(summary = "Lists categories")
     public List<? extends CategoryDTO> listCategories(
         @SortDefault(sort = "updateTime", direction = DESC) Sort sort,
         @RequestParam(name = "more", required = false, defaultValue = "false") Boolean more) {
-        if (more) {
-            return postCategoryService.listCategoryWithPostCountDto(sort);
-        }
-        return categoryService.convertTo(categoryService.listAll(sort));
+        List<? extends CategoryDTO> categories = more
+            ? postCategoryService.listCategoryWithPostCountDto(sort)
+            : categoryService.convertTo(categoryService.listAll(sort));
+        categories.forEach(category -> category.setPassword(null));
+        return categories;
     }
 
     @GetMapping("{slug}/posts")
-    @ApiOperation("Lists posts by category slug")
+    @Operation(summary = "Lists posts by category slug")
     public Page<PostListVO> listPostsBy(@PathVariable("slug") String slug,
         @RequestParam(value = "password", required = false) String password,
         @PageableDefault(sort = {"topPriority", "updateTime"}, direction = DESC)

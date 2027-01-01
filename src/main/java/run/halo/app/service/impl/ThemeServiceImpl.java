@@ -51,6 +51,7 @@ import run.halo.app.theme.ThemeFileScanner;
 import run.halo.app.theme.ThemePropertyScanner;
 import run.halo.app.theme.ZipThemeFetcher;
 import run.halo.app.utils.FileUtils;
+import run.halo.app.utils.HttpSecurityUtils;
 
 /**
  * Theme service implementation.
@@ -423,6 +424,7 @@ public class ThemeServiceImpl implements ThemeService {
     private void downloadZipAndUnzip(@NonNull String zipUrl, @NonNull Path targetPath)
         throws IOException {
         Assert.hasText(zipUrl, "Zip url must not be blank");
+        HttpSecurityUtils.validateRemoteUrl(zipUrl);
 
         log.debug("Downloading [{}]", zipUrl);
         // Download it

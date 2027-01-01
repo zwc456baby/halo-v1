@@ -41,6 +41,10 @@ import run.halo.app.exception.ForbiddenException;
 @Slf4j
 public class FileUtils {
 
+    private static final int MAX_ZIP_ENTRIES = 20000;
+
+    private static final long MAX_ZIP_TOTAL_BYTES = 512L * 1024 * 1024;
+
     private FileUtils() {
     }
 
@@ -141,8 +145,13 @@ public class FileUtils {
         ensureEmpty(targetPath);
 
         ZipEntry zipEntry = zis.getNextEntry();
-
+        int entryCount = 0;
+        long totalBytes = 0;
+        byte[] buffer = new byte[8192];
         while (zipEntry != null) {
+            if (++entryCount > MAX_ZIP_ENTRIES) {
+                throw new IOException("Too many entries in zip archive");
+            }
             // Resolve the entry path
             Path entryPath = targetPath.resolve(zipEntry.getName());
 
@@ -153,8 +162,21 @@ public class FileUtils {
                 // Create directories
                 Files.createDirectories(entryPath);
             } else {
-                // Copy file
-                Files.copy(zis, entryPath);
+                Path parent = entryPath.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                // Copy file with a bounded total size to mitigate zip bombs
+                try (OutputStream out = Files.newOutputStream(entryPath)) {
+                    int read;
+                    while ((read = zis.read(buffer)) != -1) {
+                        totalBytes += read;
+                        if (totalBytes > MAX_ZIP_TOTAL_BYTES) {
+                            throw new IOException("Zip archive is too large");
+                        }
+                        out.write(buffer, 0, read);
+                    }
+                }
             }
 
             zipEntry = zis.getNextEntry();
@@ -499,7 +521,33 @@ public class FileUtils {
         Assert.notNull(parentPath, "Parent path must not be null");
         Assert.notNull(pathToCheck, "Path to check must not be null");
 
-        if (pathToCheck.normalize().startsWith(parentPath)) {
+        Path normalizedParent = parentPath.toAbsolutePath().normalize();
+        Path normalizedCheck = pathToCheck.toAbsolutePath().normalize();
+        if (normalizedCheck.startsWith(normalizedParent)) {
+            // Also verify existing symlinks so that a link inside the parent directory cannot be
+            // used to escape the sandbox.
+            if (!Files.exists(normalizedParent)) {
+                return;
+            }
+            try {
+                Path realParent = normalizedParent.toRealPath();
+                Path existing = normalizedCheck;
+                while (existing != null && Files.notExists(existing)) {
+                    existing = existing.getParent();
+                }
+                if (existing != null) {
+                    Path realExisting = existing.toRealPath();
+                    if (!realExisting.startsWith(realParent)) {
+                        throw new ForbiddenException("你没有权限访问 " + pathToCheck)
+                            .setErrorData(pathToCheck);
+                    }
+                }
+            } catch (java.nio.file.NoSuchFileException ignored) {
+                // Path disappeared during check; the normalized check above is sufficient.
+            } catch (IOException e) {
+                throw new ForbiddenException("你没有权限访问 " + pathToCheck)
+                    .setErrorData(pathToCheck);
+            }
             return;
         }
 

@@ -1,6 +1,5 @@
 package run.halo.app.utils;
 
-import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -42,8 +41,8 @@ public class FilenameUtils {
     public static String getBasename(@NonNull String filename) {
         Assert.hasText(filename, "Filename must not be blank");
 
-        // Find the last slash
-        int separatorLastIndex = StringUtils.lastIndexOf(filename, File.separatorChar);
+        // Find the last slash (support both Unix and Windows separators on every platform)
+        int separatorLastIndex = StringUtils.lastIndexOfAny(filename, "/", "\\");
 
         if (separatorLastIndex == filename.length() - 1) {
             return StringUtils.EMPTY;
@@ -56,16 +55,16 @@ public class FilenameUtils {
         // Find last dot
         int dotLastIndex = StringUtils.lastIndexOf(filename, '.');
 
-        String[] split = filename.split("\\.");
-
-        List<String> extList = Arrays.asList("gz", "bz2");
-
-        if (extList.contains(split[split.length - 1]) && split.length >= 3) {
-            return filename.substring(0, filename.substring(0, dotLastIndex).lastIndexOf('.'));
-        }
-
         if (dotLastIndex < 0) {
             return filename;
+        }
+
+        String extension = filename.substring(dotLastIndex + 1);
+        if (("gz".equals(extension) || "bz2".equals(extension))) {
+            int previousDotIndex = filename.lastIndexOf('.', dotLastIndex - 1);
+            if (previousDotIndex >= 0) {
+                return filename.substring(0, previousDotIndex);
+            }
         }
 
         return filename.substring(0, dotLastIndex);
@@ -87,7 +86,7 @@ public class FilenameUtils {
         Assert.hasText(filename, "Filename must not be blank");
 
         // Find the last slash
-        int separatorLastIndex = StringUtils.lastIndexOf(filename, File.separatorChar);
+        int separatorLastIndex = StringUtils.lastIndexOfAny(filename, "/", "\\");
 
         if (separatorLastIndex == filename.length() - 1) {
             return StringUtils.EMPTY;
@@ -100,19 +99,19 @@ public class FilenameUtils {
         // Find last dot
         int dotLastIndex = StringUtils.lastIndexOf(filename, '.');
 
-        if (dotLastIndex < 0) {
+        if (dotLastIndex < 0 || dotLastIndex == filename.length() - 1) {
             return StringUtils.EMPTY;
         }
 
-        String[] split = filename.split("\\.");
-
-        List<String> extList = Arrays.asList("gz", "bz2");
-
-        if (extList.contains(split[split.length - 1]) && split.length >= 3) {
-            return filename.substring(filename.substring(0, dotLastIndex).lastIndexOf('.') + 1);
+        String extension = filename.substring(dotLastIndex + 1);
+        if ("gz".equals(extension) || "bz2".equals(extension)) {
+            int previousDotIndex = filename.lastIndexOf('.', dotLastIndex - 1);
+            if (previousDotIndex >= 0) {
+                return filename.substring(previousDotIndex + 1);
+            }
         }
 
-        return filename.substring(dotLastIndex + 1);
+        return extension;
     }
 
     /**

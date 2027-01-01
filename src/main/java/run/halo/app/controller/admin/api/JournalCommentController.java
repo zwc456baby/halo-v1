@@ -2,7 +2,7 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -57,7 +57,7 @@ public class JournalCommentController {
     }
 
     @GetMapping
-    @ApiOperation("Lists journal comments")
+    @Operation(summary = "Lists journal comments")
     public Page<JournalCommentWithJournalVO> pageBy(
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable,
         CommentQuery commentQuery) {
@@ -68,7 +68,7 @@ public class JournalCommentController {
     }
 
     @GetMapping("latest")
-    @ApiOperation("Lists latest journal comments")
+    @Operation(summary = "Lists latest journal comments")
     public List<JournalCommentWithJournalVO> listLatest(
         @RequestParam(name = "top", defaultValue = "10") int top,
         @RequestParam(name = "status", required = false) CommentStatus status) {
@@ -78,7 +78,7 @@ public class JournalCommentController {
     }
 
     @GetMapping("{journalId:\\d+}/tree_view")
-    @ApiOperation("Lists comments with tree view")
+    @Operation(summary = "Lists comments with tree view")
     public Page<BaseCommentVO> listCommentTree(@PathVariable("journalId") Integer journalId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
@@ -87,7 +87,7 @@ public class JournalCommentController {
     }
 
     @GetMapping("{journalId:\\d+}/list_view")
-    @ApiOperation("Lists comment with list view")
+    @Operation(summary = "Lists comment with list view")
     public Page<BaseCommentWithParentVO> listComments(@PathVariable("journalId") Integer journalId,
         @RequestParam(name = "page", required = false, defaultValue = "0") int page,
         @SortDefault(sort = "createTime", direction = DESC) Sort sort) {
@@ -96,14 +96,14 @@ public class JournalCommentController {
     }
 
     @PostMapping
-    @ApiOperation("Creates a journal comment")
+    @Operation(summary = "Creates a journal comment")
     public BaseCommentDTO createCommentBy(@RequestBody JournalCommentParam journalCommentParam) {
         JournalComment journalComment = journalCommentService.createBy(journalCommentParam);
         return journalCommentAssembler.convertTo(journalComment);
     }
 
     @PutMapping("{commentId:\\d+}/status/{status}")
-    @ApiOperation("Updates comment status")
+    @Operation(summary = "Updates comment status")
     public BaseCommentDTO updateStatusBy(@PathVariable("commentId") Long commentId,
         @PathVariable("status") CommentStatus status) {
         // Update comment status
@@ -113,7 +113,7 @@ public class JournalCommentController {
     }
 
     @PutMapping("/{commentId:\\d+}")
-    @ApiOperation("Updates a journal comment by comment id")
+    @Operation(summary = "Updates a journal comment by comment id")
     public BaseCommentDTO updateCommentBy(@PathVariable Long commentId,
         @RequestBody JournalCommentParam journalCommentParam) {
         JournalComment commentToUpdate = journalCommentService.getById(commentId);
@@ -123,7 +123,7 @@ public class JournalCommentController {
     }
 
     @DeleteMapping("{commentId:\\d+}")
-    @ApiOperation("Deletes comment permanently and recursively")
+    @Operation(summary = "Deletes comment permanently and recursively")
     public BaseCommentDTO deleteBy(@PathVariable("commentId") Long commentId) {
         JournalComment deletedJournalComment = journalCommentService.removeById(commentId);
         return journalCommentAssembler.convertTo(deletedJournalComment);

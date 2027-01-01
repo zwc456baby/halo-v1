@@ -1,7 +1,7 @@
 package run.halo.app.controller.content.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Optional;
-import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.Assert;
 import run.halo.app.utils.ServletUtils;

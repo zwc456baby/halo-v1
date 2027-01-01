@@ -20,6 +20,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
+import org.springframework.web.util.HtmlUtils;
 import run.halo.app.exception.AlreadyExistsException;
 import run.halo.app.exception.BadRequestException;
 import run.halo.app.exception.NotFoundException;
@@ -395,6 +396,9 @@ public abstract class BasePostServiceImpl<POST extends BasePost>
 
         Matcher matcher = summaryPattern.matcher(text);
         text = matcher.replaceAll("");
+
+        // Convert HTML entities back to plain text; callers escape the result for their context.
+        text = HtmlUtils.htmlUnescape(text);
 
         // Get summary length
         Integer summaryLength =

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.Set;
@@ -38,8 +39,8 @@ class RedisCacheStoreTest {
     RedisServer redisServer;
 
     @BeforeEach
-    void startRedis() {
-        redisServer = RedisServer.builder()
+    void startRedis() throws IOException {
+        redisServer = RedisServer.newRedisServer()
             .port(6379)
             .build();
         redisServer.start();
@@ -154,7 +155,7 @@ class RedisCacheStoreTest {
     }
 
     @AfterEach
-    void stopRedis() {
+    void stopRedis() throws IOException {
         redisServer.stop();
     }
 

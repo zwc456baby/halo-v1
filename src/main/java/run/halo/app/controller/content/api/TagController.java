@@ -2,8 +2,8 @@ package run.halo.app.controller.content.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
-import io.swagger.annotations.ApiParam;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -50,10 +50,10 @@ public class TagController {
     }
 
     @GetMapping
-    @ApiOperation("Lists tags")
+    @Operation(summary = "Lists tags")
     public List<? extends TagDTO> listTags(
         @SortDefault(sort = "updateTime", direction = DESC) Sort sort,
-        @ApiParam("If the param is true, post count of tag will be returned")
+        @Parameter(description = "If the param is true, post count of tag will be returned")
         @RequestParam(name = "more", required = false, defaultValue = "false") Boolean more) {
         if (more) {
             return postTagService.listTagWithCountDtos(sort);
@@ -62,7 +62,7 @@ public class TagController {
     }
 
     @GetMapping("{slug}/posts")
-    @ApiOperation("Lists posts by tag slug")
+    @Operation(summary = "Lists posts by tag slug")
     public Page<PostListVO> listPostsBy(@PathVariable("slug") String slug,
         @PageableDefault(sort = {"topPriority", "updateTime"}, direction = DESC)
             Pageable pageable) {

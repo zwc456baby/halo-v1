@@ -10,6 +10,7 @@ import run.halo.app.exception.ThemePropertyMissingException;
 import run.halo.app.handler.theme.config.support.ThemeProperty;
 import run.halo.app.utils.FileUtils;
 import run.halo.app.utils.GitUtils;
+import run.halo.app.utils.HttpSecurityUtils;
 
 /**
  * Git theme fetcher.
@@ -30,6 +31,7 @@ public class GitThemeFetcher implements ThemeFetcher {
     @Override
     public ThemeProperty fetch(Object source) {
         final var repoUrl = source.toString();
+        HttpSecurityUtils.validateGitUrl(repoUrl);
 
         try {
             // create temp folder
@@ -39,6 +41,7 @@ public class GitThemeFetcher implements ThemeFetcher {
             log.info("Cloning git repo {} to {}", repoUrl, tempDirectory);
             try (final var git = Git.cloneRepository()
                 .setTagOption(TagOpt.FETCH_TAGS)
+                .setTimeout(30)
                 .setNoCheckout(false)
                 .setDirectory(tempDirectory.toFile())
                 .setCloneSubmodules(false)

@@ -2,11 +2,11 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import javax.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -47,14 +47,14 @@ public class PhotoController {
     }
 
     @GetMapping(value = "latest")
-    @ApiOperation("Lists latest photos")
+    @Operation(summary = "Lists latest photos")
     public List<PhotoDTO> listPhotos(
         @SortDefault(sort = "createTime", direction = Sort.Direction.DESC) Sort sort) {
         return photoService.listDtos(sort);
     }
 
     @GetMapping
-    @ApiOperation("Lists photos")
+    @Operation(summary = "Lists photos")
     public Page<PhotoDTO> pageBy(
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable,
         PhotoQuery photoQuery) {
@@ -62,19 +62,19 @@ public class PhotoController {
     }
 
     @GetMapping("{photoId:\\d+}")
-    @ApiOperation("Gets photo detail by id")
+    @Operation(summary = "Gets photo detail by id")
     public PhotoDTO getBy(@PathVariable("photoId") Integer photoId) {
         return new PhotoDTO().convertFrom(photoService.getById(photoId));
     }
 
     @DeleteMapping("{photoId:\\d+}")
-    @ApiOperation("Deletes photo by id")
+    @Operation(summary = "Deletes photo by id")
     public void deletePermanently(@PathVariable("photoId") Integer photoId) {
         photoService.removeById(photoId);
     }
 
     @DeleteMapping("/batch")
-    @ApiOperation("Deletes photos permanently in batch by id array")
+    @Operation(summary = "Deletes photos permanently in batch by id array")
     public List<PhotoDTO> deletePermanentlyInBatch(@RequestBody List<Integer> ids) {
         return ids.stream().map(photoService::removeById)
             .map(photo -> (PhotoDTO) new PhotoDTO().convertFrom(photo))
@@ -82,13 +82,13 @@ public class PhotoController {
     }
 
     @PostMapping
-    @ApiOperation("Creates a photo")
+    @Operation(summary = "Creates a photo")
     public PhotoDTO createBy(@Valid @RequestBody PhotoParam photoParam) {
         return new PhotoDTO().convertFrom(photoService.createBy(photoParam));
     }
 
     @PostMapping("/batch")
-    @ApiOperation("Batch creation photos")
+    @Operation(summary = "Batch creation photos")
     public List<PhotoDTO> createBatchBy(@RequestBody List<@Valid PhotoParam> photoParams) {
         return photoParams.stream()
             .map(photoParam -> {
@@ -100,7 +100,7 @@ public class PhotoController {
     }
 
     @PutMapping("{photoId:\\d+}")
-    @ApiOperation("Updates a photo")
+    @Operation(summary = "Updates a photo")
     public PhotoDTO updateBy(@PathVariable("photoId") Integer photoId,
         @RequestBody @Valid PhotoParam photoParam) {
         // Get the photo
@@ -114,7 +114,7 @@ public class PhotoController {
     }
 
     @PutMapping("/batch")
-    @ApiOperation("Updates photo in batch")
+    @Operation(summary = "Updates photo in batch")
     public List<PhotoDTO> updateBatchBy(@RequestBody List<@Valid PhotoParam> photoParams) {
         List<Photo> photosToUpdate = photoParams.stream()
             .filter(photoParam -> Objects.nonNull(photoParam.getId()))
@@ -130,14 +130,14 @@ public class PhotoController {
     }
 
     @PutMapping("{photoId:\\d+}/likes")
-    @ApiOperation("Likes a photo")
+    @Operation(summary = "Likes a photo")
     @CacheLock(autoDelete = false, traceRequest = true)
     public void likes(@PathVariable @CacheParam Integer photoId) {
         photoService.increaseLike(photoId);
     }
 
     @GetMapping("teams")
-    @ApiOperation("Lists all of photo teams")
+    @Operation(summary = "Lists all of photo teams")
     public List<String> listTeams() {
         return photoService.listAllTeams();
     }

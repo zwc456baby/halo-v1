@@ -1,7 +1,7 @@
 package run.halo.app.controller.admin.api;
 
-import io.swagger.annotations.ApiOperation;
-import javax.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,7 +28,7 @@ public class MailController {
     }
 
     @PostMapping("test")
-    @ApiOperation("Tests the SMTP service")
+    @Operation(summary = "Tests the SMTP service")
     @DisableOnCondition
     public BaseResponse<String> testMail(@Valid @RequestBody MailParam mailParam) {
         mailService.testConnection();
@@ -37,7 +37,7 @@ public class MailController {
     }
 
     @PostMapping("test/connection")
-    @ApiOperation("Test connection with email server")
+    @Operation(summary = "Test connection with email server")
     @DisableOnCondition
     public BaseResponse<String> testConnection() {
         mailService.testConnection();

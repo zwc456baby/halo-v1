@@ -5,19 +5,18 @@ import java.security.KeyManagementException;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
-import javax.net.ssl.SSLContext;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.http.HttpHost;
-import org.apache.http.auth.AuthScope;
-import org.apache.http.auth.UsernamePasswordCredentials;
-import org.apache.http.client.CredentialsProvider;
-import org.apache.http.client.config.RequestConfig;
-import org.apache.http.conn.ssl.NoopHostnameVerifier;
-import org.apache.http.impl.client.BasicCredentialsProvider;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClientBuilder;
-import org.apache.http.impl.client.HttpClients;
-import org.apache.http.ssl.SSLContextBuilder;
+import org.apache.hc.client5.http.auth.AuthScope;
+import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.http.HttpHost;
+import org.apache.hc.core5.util.Timeout;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.lang.NonNull;
 
@@ -49,13 +48,13 @@ public class HttpClientUtils {
     @NonNull
     public static CloseableHttpClient createHttpsClient(int timeout)
         throws KeyStoreException, NoSuchAlgorithmException, KeyManagementException {
-        SSLContext sslContext = new SSLContextBuilder()
-            .loadTrustMaterial(null, (certificate, authType) -> true)
+        var connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
+            .setDefaultConnectionConfig(ConnectionConfig.custom()
+                .setConnectTimeout(Timeout.ofMilliseconds(timeout))
+                .build())
             .build();
-
         return resolveProxySetting(HttpClients.custom())
-            .setSSLContext(sslContext)
-            .setSSLHostnameVerifier(new NoopHostnameVerifier())
+            .setConnectionManager(connectionManager)
             .setDefaultRequestConfig(getRequestConfig(timeout))
             .build();
     }
@@ -71,14 +70,21 @@ public class HttpClientUtils {
         final String httpProxyEnv = System.getenv("http_proxy");
         if (StringUtils.isNotBlank(httpProxyEnv)) {
             final String[] httpProxy = resolveHttpProxy(httpProxyEnv);
-            final HttpHost httpHost = HttpHost.create(httpProxy[0]);
+            final HttpHost httpHost;
+            try {
+                httpHost = HttpHost.create(httpProxy[0]);
+            } catch (java.net.URISyntaxException e) {
+                throw new IllegalArgumentException("Invalid http_proxy value: " + httpProxyEnv, e);
+            }
             httpClientBuilder.setProxy(httpHost);
             if (httpProxy.length == 3) {
                 //set proxy credentials
-                final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
-                credentialsProvider
-                    .setCredentials(new AuthScope(httpHost.getHostName(), httpHost.getPort()),
-                        new UsernamePasswordCredentials(httpProxy[1], httpProxy[2]));
+                final BasicCredentialsProvider credentialsProvider =
+                    new BasicCredentialsProvider();
+                credentialsProvider.setCredentials(
+                    new AuthScope(httpHost.getHostName(), httpHost.getPort()),
+                    new UsernamePasswordCredentials(httpProxy[1],
+                        httpProxy[2] == null ? null : httpProxy[2].toCharArray()));
                 httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider);
             }
         }
@@ -128,9 +134,8 @@ public class HttpClientUtils {
      */
     private static RequestConfig getRequestConfig(int timeout) {
         return RequestConfig.custom()
-            .setConnectTimeout(timeout)
-            .setConnectionRequestTimeout(timeout)
-            .setSocketTimeout(timeout)
+            .setConnectionRequestTimeout(Timeout.ofMilliseconds(timeout))
+            .setResponseTimeout(Timeout.ofMilliseconds(timeout))
             .build();
     }
 

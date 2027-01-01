@@ -2,7 +2,7 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -32,13 +32,13 @@ public class LogController {
     }
 
     @GetMapping("latest")
-    @ApiOperation("Pages latest logs")
+    @Operation(summary = "Pages latest logs")
     public List<LogDTO> pageLatest(@RequestParam(name = "top", defaultValue = "10") int top) {
         return logService.pageLatest(top).getContent();
     }
 
     @GetMapping
-    @ApiOperation("Lists logs")
+    @Operation(summary = "Lists logs")
     public Page<LogDTO> pageBy(
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable) {
         Page<Log> logPage = logService.listAll(pageable);
@@ -46,7 +46,7 @@ public class LogController {
     }
 
     @GetMapping("clear")
-    @ApiOperation("Clears all logs")
+    @Operation(summary = "Clears all logs")
     public void clear() {
         logService.removeAll();
     }

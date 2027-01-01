@@ -2,7 +2,7 @@ package run.halo.app.controller.content.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -52,7 +52,7 @@ public class PhotoController {
     }
 
     @GetMapping("teams")
-    @ApiOperation("Lists all of photo teams")
+    @Operation(summary = "Lists all of photo teams")
     public List<String> listTeams() {
         return photoService.listAllTeams();
     }

@@ -1,6 +1,6 @@
 package run.halo.app.controller.admin.api;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -33,7 +33,7 @@ public class MigrateController {
     }
 
     @PostMapping("halo")
-    @ApiOperation("Migrate from Halo")
+    @Operation(summary = "Migrate from Halo")
     public void migrateHalo(@RequestPart("file") MultipartFile file) {
         if (optionService.getByPropertyOrDefault(
             PrimaryProperties.IS_INSTALLED, Boolean.class, false)) {

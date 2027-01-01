@@ -1,12 +1,14 @@
 package run.halo.app.service.assembler;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 import run.halo.app.model.entity.Content;
 import run.halo.app.model.entity.Content.PatchedContent;
 import run.halo.app.model.entity.Sheet;
 import run.halo.app.model.entity.SheetMeta;
 import run.halo.app.model.vo.SheetDetailVO;
+import run.halo.app.model.vo.SheetListVO;
 import run.halo.app.service.ContentPatchLogService;
 import run.halo.app.service.ContentService;
 import run.halo.app.service.OptionService;
@@ -38,12 +40,21 @@ public class SheetRenderAssembler extends SheetAssembler {
     }
 
     @Override
+    public Page<SheetListVO> convertToListVo(Page<Sheet> sheetPage) {
+        Page<SheetListVO> result = super.convertToListVo(sheetPage);
+        result.forEach(sheet -> sheet.setPassword(null));
+        return result;
+    }
+
+    @Override
     public SheetDetailVO convertToDetailVo(Sheet sheet) {
         sheet.setContent(Content.PatchedContent.of(contentService.getById(sheet.getId())));
         // List metas
         List<SheetMeta> metas = sheetMetaService.listBy(sheet.getId());
         // Convert to detail vo
-        return super.convertTo(sheet, metas);
+        SheetDetailVO result = super.convertTo(sheet, metas);
+        result.setPassword(null);
+        return result;
     }
 
     /**
@@ -57,7 +68,9 @@ public class SheetRenderAssembler extends SheetAssembler {
         // List metas
         List<SheetMeta> metas = sheetMetaService.listBy(sheet.getId());
         // Convert to detail vo
-        return super.convertTo(sheet, metas);
+        SheetDetailVO result = super.convertTo(sheet, metas);
+        result.setPassword(null);
+        return result;
     }
 
     private PatchedContent getLatestContentBy(Integer postId) {

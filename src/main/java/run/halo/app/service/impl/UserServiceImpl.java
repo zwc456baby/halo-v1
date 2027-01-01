@@ -10,6 +10,7 @@ import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
+import run.halo.app.cache.AbstractStringCacheStore;
 import run.halo.app.cache.lock.CacheLock;
 import run.halo.app.event.logger.LogEvent;
 import run.halo.app.event.user.UserUpdatedEvent;
@@ -22,6 +23,7 @@ import run.halo.app.model.enums.LogType;
 import run.halo.app.model.enums.MFAType;
 import run.halo.app.model.params.UserParam;
 import run.halo.app.repository.UserRepository;
+import run.halo.app.security.util.SecurityUtils;
 import run.halo.app.service.UserService;
 import run.halo.app.service.base.AbstractCrudService;
 import run.halo.app.utils.BCrypt;
@@ -42,11 +44,15 @@ public class UserServiceImpl extends AbstractCrudService<User, Integer> implemen
 
     private final ApplicationEventPublisher eventPublisher;
 
+    private final AbstractStringCacheStore cacheStore;
+
     public UserServiceImpl(UserRepository userRepository,
-        ApplicationEventPublisher eventPublisher) {
+        ApplicationEventPublisher eventPublisher,
+        AbstractStringCacheStore cacheStore) {
         super(userRepository);
         this.userRepository = userRepository;
         this.eventPublisher = eventPublisher;
+        this.cacheStore = cacheStore;
     }
 
     @Override
@@ -108,6 +114,9 @@ public class UserServiceImpl extends AbstractCrudService<User, Integer> implemen
 
         // Update this user
         User updatedUser = update(user);
+
+        // Invalidate existing login tokens after password change
+        invalidateTokens(updatedUser);
 
         // Log it
         eventPublisher.publishEvent(
@@ -190,8 +199,24 @@ public class UserServiceImpl extends AbstractCrudService<User, Integer> implemen
 
     @Override
     public boolean verifyUser(String username, String password) {
-        User user = getCurrentUser().orElseThrow(() -> new ServiceException("未查询到博主信息"));
-        return user.getUsername().equals(username) && user.getEmail().equals(password);
+        User user = getCurrentUser().orElseThrow(() -> new ServiceException("user not found"));
+        return user.getUsername().equalsIgnoreCase(username)
+            && user.getEmail().equalsIgnoreCase(password);
+    }
+
+    private void invalidateTokens(User user) {
+        cacheStore.getAny(SecurityUtils.buildAccessTokenKey(user), String.class)
+            .ifPresent(accessToken -> {
+                cacheStore.delete(SecurityUtils.buildTokenAccessKey(accessToken));
+                cacheStore.delete(SecurityUtils.buildAccessTokenKey(user));
+            });
+        cacheStore.getAny(SecurityUtils.buildRefreshTokenKey(user), String.class)
+            .ifPresent(refreshToken -> {
+                cacheStore.delete(SecurityUtils.buildTokenRefreshKey(refreshToken));
+                cacheStore.delete(SecurityUtils.buildRefreshTokenKey(user));
+            });
+        cacheStore.delete(SecurityUtils.buildAccessTokenKey(user));
+        cacheStore.delete(SecurityUtils.buildRefreshTokenKey(user));
     }
 
     @Override

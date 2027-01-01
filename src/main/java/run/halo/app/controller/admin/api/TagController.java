@@ -1,9 +1,9 @@
 package run.halo.app.controller.admin.api;
 
-import io.swagger.annotations.ApiOperation;
-import io.swagger.annotations.ApiParam;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.validation.Valid;
 import java.util.List;
-import javax.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.SortDefault;
@@ -44,10 +44,10 @@ public class TagController {
     }
 
     @GetMapping
-    @ApiOperation("Lists tags")
+    @Operation(summary = "Lists tags")
     public List<? extends TagDTO> listTags(
         @SortDefault(sort = "createTime", direction = Sort.Direction.DESC) Sort sort,
-        @ApiParam("Return more information(post count) if it is set")
+        @Parameter(description = "Return more information(post count) if it is set")
         @RequestParam(name = "more", required = false, defaultValue = "false") Boolean more) {
         if (more) {
             return postTagService.listTagWithCountDtos(sort);
@@ -56,7 +56,7 @@ public class TagController {
     }
 
     @PostMapping
-    @ApiOperation("Creates a tag")
+    @Operation(summary = "Creates a tag")
     public TagDTO createTag(@Valid @RequestBody TagParam tagParam) {
         // Convert to tag
         Tag tag = tagParam.convertTo();
@@ -68,13 +68,13 @@ public class TagController {
     }
 
     @GetMapping("{tagId:\\d+}")
-    @ApiOperation("Gets tag detail by id")
+    @Operation(summary = "Gets tag detail by id")
     public TagDTO getBy(@PathVariable("tagId") Integer tagId) {
         return tagService.convertTo(tagService.getById(tagId));
     }
 
     @PutMapping("{tagId:\\d+}")
-    @ApiOperation("Updates a tag")
+    @Operation(summary = "Updates a tag")
     public TagDTO updateBy(@PathVariable("tagId") Integer tagId,
         @Valid @RequestBody TagParam tagParam) {
         // Get old tag
@@ -88,7 +88,7 @@ public class TagController {
     }
 
     @DeleteMapping("{tagId:\\d+}")
-    @ApiOperation("Deletes a tag")
+    @Operation(summary = "Deletes a tag")
     public TagDTO deletePermanently(@PathVariable("tagId") Integer tagId) {
         // Remove the tag
         Tag deletedTag = tagService.removeById(tagId);

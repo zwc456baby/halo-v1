@@ -1,6 +1,6 @@
 package run.halo.app.controller.content.api;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,7 +24,7 @@ public class UserController {
     }
 
     @GetMapping("profile")
-    @ApiOperation("Gets blogger profile")
+    @Operation(summary = "Gets blogger profile")
     public UserDTO getProfile() {
         return userService.getCurrentUser().map(user -> (UserDTO) new UserDTO().convertFrom(user))
             .get();

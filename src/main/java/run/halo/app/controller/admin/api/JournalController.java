@@ -2,9 +2,9 @@ package run.halo.app.controller.admin.api;
 
 import static org.springframework.data.domain.Sort.Direction.DESC;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import java.util.List;
-import javax.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -42,7 +42,7 @@ public class JournalController {
     }
 
     @GetMapping
-    @ApiOperation("Lists journals")
+    @Operation(summary = "Lists journals")
     public Page<JournalWithCmtCountDTO> pageBy(
         @PageableDefault(sort = "createTime", direction = DESC) Pageable pageable,
         JournalQuery journalQuery) {
@@ -51,7 +51,7 @@ public class JournalController {
     }
 
     @GetMapping("latest")
-    @ApiOperation("Gets latest journals")
+    @Operation(summary = "Gets latest journals")
     public List<JournalWithCmtCountDTO> pageLatest(
         @RequestParam(name = "top", defaultValue = "10") int top) {
         List<Journal> journals = journalService.pageLatest(top).getContent();
@@ -59,14 +59,14 @@ public class JournalController {
     }
 
     @PostMapping
-    @ApiOperation("Creates a journal")
+    @Operation(summary = "Creates a journal")
     public JournalDTO createBy(@RequestBody @Valid JournalParam journalParam) {
         Journal createdJournal = journalService.createBy(journalParam);
         return journalService.convertTo(createdJournal);
     }
 
     @PutMapping("{id:\\d+}")
-    @ApiOperation("Updates a Journal")
+    @Operation(summary = "Updates a Journal")
     public JournalDTO updateBy(@PathVariable("id") Integer id,
         @RequestBody @Valid JournalParam journalParam) {
         Journal journal = journalService.getById(id);
@@ -76,7 +76,7 @@ public class JournalController {
     }
 
     @DeleteMapping("{journalId:\\d+}")
-    @ApiOperation("Delete journal")
+    @Operation(summary = "Delete journal")
     public JournalDTO deleteBy(@PathVariable("journalId") Integer journalId) {
         Journal deletedJournal = journalService.removeById(journalId);
         return journalService.convertTo(deletedJournal);

@@ -1,7 +1,7 @@
 package run.halo.app.controller.admin.api;
 
-import io.swagger.annotations.ApiOperation;
-import javax.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,14 +49,14 @@ public class AdminController {
     }
 
     @GetMapping(value = "/is_installed")
-    @ApiOperation("Checks Installation status")
+    @Operation(summary = "Checks Installation status")
     public boolean isInstall() {
         return optionService.getByPropertyOrDefault(PrimaryProperties.IS_INSTALLED, Boolean.class,
             false);
     }
 
     @PostMapping("login/precheck")
-    @ApiOperation("Login")
+    @Operation(summary = "Login")
     @CacheLock(autoDelete = false, prefix = "login_precheck")
     public LoginPreCheckDTO authPreCheck(@RequestBody @Valid LoginParam loginParam) {
         final User user = adminService.authenticate(loginParam);
@@ -64,21 +64,21 @@ public class AdminController {
     }
 
     @PostMapping("login")
-    @ApiOperation("Login")
+    @Operation(summary = "Login")
     @CacheLock(autoDelete = false, prefix = "login_auth")
     public AuthToken auth(@RequestBody @Valid LoginParam loginParam) {
         return adminService.authCodeCheck(loginParam);
     }
 
     @PostMapping("logout")
-    @ApiOperation("Logs out (Clear session)")
+    @Operation(summary = "Logs out (Clear session)")
     @CacheLock(autoDelete = false)
     public void logout() {
         adminService.clearToken();
     }
 
     @PostMapping("password/code")
-    @ApiOperation("Sends reset password verify code")
+    @Operation(summary = "Sends reset password verify code")
     @CacheLock(autoDelete = false)
     @DisableOnCondition
     public void sendResetCode(@RequestBody @Valid ResetPasswordSendCodeParam param) {
@@ -86,7 +86,7 @@ public class AdminController {
     }
 
     @PutMapping("password/reset")
-    @ApiOperation("Resets password by verify code")
+    @Operation(summary = "Resets password by verify code")
     @CacheLock(autoDelete = false)
     @DisableOnCondition
     public void resetPassword(@RequestBody @Valid ResetPasswordParam param) {
@@ -94,20 +94,20 @@ public class AdminController {
     }
 
     @PostMapping("refresh/{refreshToken}")
-    @ApiOperation("Refreshes token")
+    @Operation(summary = "Refreshes token")
     @CacheLock(autoDelete = false)
     public AuthToken refresh(@PathVariable("refreshToken") String refreshToken) {
         return adminService.refreshToken(refreshToken);
     }
 
     @GetMapping("environments")
-    @ApiOperation("Gets environments info")
+    @Operation(summary = "Gets environments info")
     public EnvironmentDTO getEnvironments() {
         return adminService.getEnvironments();
     }
 
     @GetMapping(value = "halo/logfile")
-    @ApiOperation("Gets halo log file content")
+    @Operation(summary = "Gets halo log file content")
     @DisableOnCondition
     public BaseResponse<String> getLogFiles(@RequestParam("lines") Long lines) {
         return BaseResponse.ok(HttpStatus.OK.getReasonPhrase(), adminService.getLogFiles(lines));

@@ -1,12 +1,15 @@
 package run.halo.app.service.assembler;
 
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
-import org.springframework.util.Assert;
+import run.halo.app.model.dto.CategoryDTO;
+import run.halo.app.model.dto.post.BasePostSimpleDTO;
 import run.halo.app.model.entity.Content;
 import run.halo.app.model.entity.Content.PatchedContent;
 import run.halo.app.model.entity.Post;
 import run.halo.app.model.vo.PostDetailVO;
+import run.halo.app.model.vo.PostListVO;
 import run.halo.app.service.CategoryService;
 import run.halo.app.service.ContentPatchLogService;
 import run.halo.app.service.ContentService;
@@ -46,20 +49,36 @@ public class PostRenderAssembler extends PostAssembler {
 
     @Override
     public Page<PostDetailVO> convertToDetailVo(Page<Post> postPage) {
-        Assert.notNull(postPage, "Post page must not be null");
         // Populate post content
         postPage.getContent().forEach(post -> {
             Content postContent = contentService.getById(post.getId());
             post.setContent(Content.PatchedContent.of(postContent));
         });
-        return postPage.map(this::convertToDetailVo);
+        Page<PostDetailVO> result = postPage.map(this::convertToDetailVo);
+        result.forEach(PostRenderAssembler::clearSensitiveFields);
+        return result;
     }
 
     @Override
     public PostDetailVO convertToDetailVo(Post post) {
-        Assert.notNull(post, "The post must not be null.");
         post.setContent(PatchedContent.of(contentService.getById(post.getId())));
-        return super.convertToDetailVo(post);
+        PostDetailVO result = super.convertToDetailVo(post);
+        clearSensitiveFields(result);
+        return result;
+    }
+
+    @Override
+    public Page<PostListVO> convertToListVo(Page<Post> postPage) {
+        Page<PostListVO> result = super.convertToListVo(postPage);
+        result.forEach(PostRenderAssembler::clearSensitiveFields);
+        return result;
+    }
+
+    @Override
+    public List<PostListVO> convertToListVo(List<Post> posts) {
+        List<PostListVO> result = super.convertToListVo(posts);
+        result.forEach(PostRenderAssembler::clearSensitiveFields);
+        return result;
     }
 
     /**
@@ -69,14 +88,34 @@ public class PostRenderAssembler extends PostAssembler {
      * @return post detail with latest patched content.
      */
     public PostDetailVO convertToPreviewDetailVo(Post post) {
-        Assert.notNull(post, "The post must not be null.");
         post.setContent(getLatestContentBy(post.getId()));
-        return super.convertToDetailVo(post);
+        PostDetailVO result = super.convertToDetailVo(post);
+        clearSensitiveFields(result);
+        return result;
     }
 
     private PatchedContent getLatestContentBy(Integer postId) {
         Content postContent = contentService.getById(postId);
         // Use the head pointer stored in the post content.
         return contentPatchLogService.getPatchedContentById(postContent.getHeadPatchLogId());
+    }
+
+    private static void clearSensitiveFields(BasePostSimpleDTO dto) {
+        if (dto == null) {
+            return;
+        }
+        dto.setPassword(null);
+        if (dto instanceof PostListVO) {
+            List<CategoryDTO> categories = ((PostListVO) dto).getCategories();
+            if (categories != null) {
+                categories.forEach(category -> category.setPassword(null));
+            }
+        }
+        if (dto instanceof PostDetailVO) {
+            List<CategoryDTO> categories = ((PostDetailVO) dto).getCategories();
+            if (categories != null) {
+                categories.forEach(category -> category.setPassword(null));
+            }
+        }
     }
 }

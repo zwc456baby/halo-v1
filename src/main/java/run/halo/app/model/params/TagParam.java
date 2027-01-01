@@ -1,8 +1,8 @@
 package run.halo.app.model.params;
 
-import io.swagger.annotations.ApiModelProperty;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.apache.commons.lang3.StringUtils;
 import run.halo.app.model.dto.base.InputConverter;
@@ -29,7 +29,7 @@ public class TagParam implements InputConverter<Tag> {
     private String slug;
 
     @Size(max = 24, message = "颜色值字符长度不能超过 {max}")
-    @ApiModelProperty(value = "标签颜色，支持多种颜色模式，"
+    @Schema(description = "标签颜色，支持多种颜色模式，"
         + "例如 Hex: #cfd3d7，颜色名称：LightGrey，RGB: rgb(207, 211, 215)，"
         + "RGBA: rgb(207, 211, 215, 0.5)等", name = "color",
         example = "#e23d66")

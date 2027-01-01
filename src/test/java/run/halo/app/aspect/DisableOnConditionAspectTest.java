@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,6 @@ import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.util.NestedServletException;
 import run.halo.app.exception.ForbiddenException;
 import run.halo.app.model.properties.PrimaryProperties;
 import run.halo.app.service.OptionService;
@@ -56,7 +56,7 @@ class DisableOnConditionAspectTest {
             mvc.perform(get(REQUEST_URI + "/no"))
                 .andDo(print())
                 .andReturn();
-        } catch (NestedServletException nse) {
+        } catch (ServletException nse) {
             t = nse;
         }
         Assertions.assertNotNull(t);

@@ -1,6 +1,6 @@
 package run.halo.app.controller.admin.api;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -94,7 +94,7 @@ public class InstallController {
     @PostMapping
     @ResponseBody
     @CacheLock
-    @ApiOperation("Initializes the blog")
+    @Operation(summary = "Initializes the blog")
     public BaseResponse<String> installBlog(@RequestBody InstallParam installParam) {
         // Validate manually
         ValidationUtils.validate(installParam, CreateCheck.class);

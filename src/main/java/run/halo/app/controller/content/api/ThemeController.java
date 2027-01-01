@@ -1,6 +1,6 @@
 package run.halo.app.controller.content.api;
 
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,25 +30,25 @@ public class ThemeController {
     }
 
     @GetMapping("activation")
-    @ApiOperation("Gets activated theme property")
+    @Operation(summary = "Gets activated theme property")
     public ThemeProperty getBy() {
         return themeService.getThemeOfNonNullBy(themeService.getActivatedThemeId());
     }
 
     @GetMapping("{themeId:.+}")
-    @ApiOperation("Gets theme property by theme id")
+    @Operation(summary = "Gets theme property by theme id")
     public ThemeProperty getBy(@PathVariable("themeId") String themeId) {
         return themeService.getThemeOfNonNullBy(themeId);
     }
 
     @GetMapping("activation/settings")
-    @ApiOperation("Lists activated theme settings")
+    @Operation(summary = "Lists activated theme settings")
     public Map<String, Object> listSettingsBy() {
         return themeSettingService.listAsMapBy(themeService.getActivatedThemeId());
     }
 
     @GetMapping("{themeId:.+}/settings")
-    @ApiOperation("Lists theme settings by theme id")
+    @Operation(summary = "Lists theme settings by theme id")
     public Map<String, Object> listSettingsBy(@PathVariable("themeId") String themeId) {
         return themeSettingService.listAsMapBy(themeId);
     }

@@ -4,8 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <link rel="alternate" type="application/rss+xml" title="atom 1.0" href="${atom_url!}">
-    <title>${(status)!500} | ${(error)!'未知错误'}</title>
+    <link rel="alternate" type="application/rss+xml" title="atom 1.0" href="${(atom_url!'')?html}">
+    <title>${(status)!500} | ${((error)!'未知错误')?html}</title>
 
     <style type="text/css">
         body {
@@ -122,10 +122,10 @@
 
 <div class="container">
     <h2>${(status)!500}</h2>
-    <h1 class="title">${(error)!'未知错误'}.</h1>
-    <p>${(message)!'未知错误！可能存在的原因：未正确设置主题或主题文件缺失。'}</p>
+    <h1 class="title">${((error)!'未知错误')?html}.</h1>
+    <p>${((message)!'未知错误！可能存在的原因：未正确设置主题或主题文件缺失。')?html}</p>
     <div class="back-home">
-        <button onclick="window.location.href='${blog_url!}'">首页</button>
+        <button onclick="window.location.href='${(blog_url!'')?js_string}'">首页</button>
     </div>
 </div>
 </body>

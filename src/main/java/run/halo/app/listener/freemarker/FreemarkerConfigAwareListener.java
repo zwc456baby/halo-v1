@@ -138,7 +138,17 @@ public class FreemarkerConfigAwareListener {
         final String blogBaseUrl = optionService.getBlogBaseUrl();
         final String context = optionService.isEnabledAbsolutePath() ? blogBaseUrl + "/" : "/";
 
-        configuration.setSharedVariable("options", optionService.listOptions());
+        // Escape attribute values that are rendered directly into HTML head markup by themes.
+        Map<String, Object> options = new java.util.HashMap<>(optionService.listOptions());
+        for (String key : new String[] {"blog_favicon", "blog_logo", "seo_keywords",
+            "seo_description"}) {
+            Object value = options.get(key);
+            if (value != null) {
+                options.put(key, org.springframework.web.util.HtmlUtils
+                    .htmlEscape(value.toString()));
+            }
+        }
+        configuration.setSharedVariable("options", options);
         configuration.setSharedVariable("context", context);
         configuration.setSharedVariable("version", HaloConst.HALO_VERSION);
 
@@ -146,15 +156,18 @@ public class FreemarkerConfigAwareListener {
             .setSharedVariable("globalAbsolutePathEnabled", optionService.isEnabledAbsolutePath());
         configuration.setSharedVariable("blog_title", optionService.getBlogTitle());
         configuration.setSharedVariable("blog_url", blogBaseUrl);
-        configuration.setSharedVariable("blog_logo", optionService
-            .getByPropertyOrDefault(BlogProperties.BLOG_LOGO, String.class,
-                BlogProperties.BLOG_LOGO.defaultValue()));
-        configuration.setSharedVariable("seo_keywords", optionService
-            .getByPropertyOrDefault(SeoProperties.KEYWORDS, String.class,
-                SeoProperties.KEYWORDS.defaultValue()));
-        configuration.setSharedVariable("seo_description", optionService
-            .getByPropertyOrDefault(SeoProperties.DESCRIPTION, String.class,
-                SeoProperties.DESCRIPTION.defaultValue()));
+        configuration.setSharedVariable("blog_logo",
+            org.springframework.web.util.HtmlUtils.htmlEscape(optionService
+                .getByPropertyOrDefault(BlogProperties.BLOG_LOGO, String.class,
+                    BlogProperties.BLOG_LOGO.defaultValue())));
+        configuration.setSharedVariable("seo_keywords",
+            org.springframework.web.util.HtmlUtils.htmlEscape(optionService
+                .getByPropertyOrDefault(SeoProperties.KEYWORDS, String.class,
+                    SeoProperties.KEYWORDS.defaultValue())));
+        configuration.setSharedVariable("seo_description",
+            org.springframework.web.util.HtmlUtils.htmlEscape(optionService
+                .getByPropertyOrDefault(SeoProperties.DESCRIPTION, String.class,
+                    SeoProperties.DESCRIPTION.defaultValue())));
 
         configuration.setSharedVariable("rss_url", blogBaseUrl + "/rss.xml");
         configuration.setSharedVariable("atom_url", blogBaseUrl + "/atom.xml");

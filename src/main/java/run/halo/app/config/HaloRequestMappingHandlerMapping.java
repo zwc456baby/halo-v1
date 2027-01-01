@@ -3,13 +3,13 @@ package run.halo.app.config;
 import static run.halo.app.utils.HaloUtils.URL_SEPARATOR;
 import static run.halo.app.utils.HaloUtils.ensureBoth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationListener;
 import org.springframework.util.AntPathMatcher;
@@ -65,7 +65,8 @@ public class HaloRequestMappingHandlerMapping extends RequestMappingHandlerMappi
         blackPatterns.add("/css/**");
         blackPatterns.add("/assets/**");
         blackPatterns.add("/color.less");
-        blackPatterns.add("/swagger-ui.html");
+        // Let Springdoc's welcome controller handle /swagger-ui.html, while static UI assets
+        // under /swagger-ui/** bypass Halo's catch-all content controller.
         blackPatterns.add("/swagger-ui/**");
         blackPatterns.add("/csrf");
         blackPatterns.add("/webjars/**");

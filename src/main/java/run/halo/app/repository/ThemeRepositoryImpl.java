@@ -22,6 +22,7 @@ import org.springframework.util.Assert;
 import run.halo.app.config.properties.HaloProperties;
 import run.halo.app.event.options.OptionUpdatedEvent;
 import run.halo.app.exception.AlreadyExistsException;
+import run.halo.app.exception.BadRequestException;
 import run.halo.app.exception.NotFoundException;
 import run.halo.app.exception.ServiceException;
 import run.halo.app.exception.ThemeNotFoundException;
@@ -139,9 +140,15 @@ public class ThemeRepositoryImpl
         }
 
         // 3. move the temp folder into templates/themes/{theme_id}
+        String themeId = newProperty.getId();
+        if (StringUtils.isBlank(themeId) || themeId.contains("/") || themeId.contains("\\")
+            || themeId.contains("..")) {
+            throw new BadRequestException("Invalid theme id: " + themeId);
+        }
+        final Path themeRootPath = getThemeRootPath();
+        final var targetThemePath = themeRootPath.resolve(themeId).normalize();
+        FileUtils.checkDirectoryTraversal(themeRootPath, targetThemePath);
         final var sourceThemePath = Paths.get(newProperty.getThemePath());
-        final var targetThemePath =
-            getThemeRootPath().resolve(newProperty.getId());
 
         // 4. clear target theme folder firstly
         deleteFolderQuietly(targetThemePath);

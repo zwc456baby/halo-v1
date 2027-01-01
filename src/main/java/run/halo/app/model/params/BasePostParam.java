@@ -1,9 +1,9 @@
 package run.halo.app.model.params;
 
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.Date;
 import java.util.Objects;
-import javax.validation.constraints.Min;
-import javax.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.util.Assert;
 import run.halo.app.model.entity.BasePost;
