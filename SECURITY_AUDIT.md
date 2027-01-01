@@ -122,11 +122,13 @@
 - 应用运行时使用 H2 2.6.260；启动时由 `LegacyH2DatabaseMigrator`（`BeanFactoryPostProcessor`，在 DataSource 初始化前执行）自动处理 v1.6.1 的 H2 1.4.199 `.mv.db`（以及兼容 `.h2.db`）文件：
   - 使用隔离 `URLClassLoader` 加载打包在 `classpath:/migration/legacy-h2-1.4.199.jar` 的旧 H2 驱动，避免与运行时 H2 2.x 冲突；
   - 通过旧驱动执行 `SCRIPT TO ... CHARSET 'UTF-8'` 导出完整 SQL；
+  - 使用流式 `LegacyH2SqlPreprocessor` 兼容转换 H2 1.4 导出脚本：将 `CREATE PRIMARY KEY ... ON ...` 转为 H2 2.x 的 `ALTER TABLE ... ADD CONSTRAINT ... PRIMARY KEY`，将 `SYSTEM_LOB_STREAM` 的旧表结构 `BDATA BINARY` 转为 `VARBINARY`，并将 H2 1.4 导出的大 BLOB 十六进制字符串块改为 `X'...'` 二进制字面量，保证大 CLOB/BLOB 数据完整迁移；
   - 将原数据库文件重命名保留为 `*.mv.db.halo161.bak`（已存在时追加时间戳）；
   - 使用 H2 2.x `RunScript` 导入新库；
   - 失败时删除未完成的新库文件并恢复原始备份文件，再抛出启动异常。
 - Flyway 执行历史迁移脚本时，对 H2 URL 自动追加 `MODE=MySQL` 以兼容 `ALTER TABLE ... MODIFY` 语法；迁移完成后业务连接仍使用常规 H2 2.x 模式。
-- `LegacyH2DatabaseCompatibilityTest` 使用真实 Halo v1.6.1 生成的 `src/test/resources/legacy-h2/halo.mv.db` 验证：自动迁移到 H2 2.x、管理员/文章/安装状态保留、`.mv.db.halo161.bak` 备份存在。另使用 fat jar 实际启动验证迁移日志、备份、首页渲染与安装状态。
+- `LegacyH2DatabaseCompatibilityTest` 使用真实 Halo v1.6.1 生成的 `src/test/resources/legacy-h2/halo.mv.db`（测试前通过 H2 1.4 驱动注入 30KB 以上 CLOB 以触发 `SYSTEM_LOB_STREAM` 导出）验证：自动迁移到 H2 2.x、管理员/文章/安装状态及大 CLOB 内容保留、`.mv.db.halo161.bak` 备份存在、迁移后可正常新增分类数据。`LegacyH2DatabaseMigratorLobTest` 另外验证 50KB CLOB + 50KB BLOB 独立数据库迁移；`LegacyH2SqlPreprocessorTest` 验证旧 SQL 兼容转换逻辑。另使用 fat jar 实际启动验证迁移日志、备份、首页渲染与安装状态。
+- 项目版本号已从官方标签遗留的 `1.6.0-SNAPSHOT` 修正为 `1.6.1`，构建产物为 `halo-1.6.1.jar`，`/version` 与程序版本保持一致。
 - H2 1.4.x 的历史 JNDI 风险（CVE-2021-42392 / CVE-2022-23221）不再作为运行时数据库存在；仍保持 `spring.h2.console.enabled=false`（含 `application-dev.yaml`），不暴露 H2 Console。
 
 ### 1.8 Spring Boot 3 / Jakarta 迁移兼容修复

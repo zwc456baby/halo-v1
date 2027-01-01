@@ -1,9 +1,12 @@
 package run.halo.app.migration;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.io.Reader;
+import java.io.Writer;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
@@ -152,12 +155,23 @@ public class LegacyH2DatabaseMigrator implements BeanFactoryPostProcessor, Envir
 
     private void importIntoNewDatabase(Path basePath, String username, String password,
         Path scriptFile) throws Exception {
-        String newUrl = "jdbc:h2:file:" + basePath.toString().replace('\\', '/');
-        try (Connection connection = java.sql.DriverManager.getConnection(newUrl, username,
-            password);
-             Reader reader = new InputStreamReader(Files.newInputStream(scriptFile),
-                 StandardCharsets.UTF_8)) {
-            RunScript.execute(connection, reader);
+        Path normalizedScript = Files.createTempFile("halo-legacy-h2-normalized-", ".sql");
+        try {
+            try (Reader reader = new BufferedReader(new InputStreamReader(
+                     Files.newInputStream(scriptFile), StandardCharsets.UTF_8));
+                 Writer writer = new OutputStreamWriter(Files.newOutputStream(normalizedScript),
+                     StandardCharsets.UTF_8)) {
+                LegacyH2SqlPreprocessor.normalize(reader, writer);
+            }
+            String newUrl = "jdbc:h2:file:" + basePath.toString().replace('\\', '/');
+            try (Connection connection = java.sql.DriverManager.getConnection(newUrl, username,
+                password);
+                 Reader reader = new InputStreamReader(Files.newInputStream(normalizedScript),
+                     StandardCharsets.UTF_8)) {
+                RunScript.execute(connection, reader);
+            }
+        } finally {
+            deleteQuietly(normalizedScript);
         }
     }
 
